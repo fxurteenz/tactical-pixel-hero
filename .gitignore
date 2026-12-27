@@ -1,0 +1,21 @@
+# macOS / Windows
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Excel / Office temporary lock files
+~$*.xlsx
+~$*.docx
+~$*.pptx
+
+# Roblox Studio temporary & lock files
+*.rbxl.lock
+*.rbxlx.lock
+*.rbxm.lock
+*.rbxmx.lock
+*.tmp
+*.bak
+
+# Local editor / IDE
+.vscode/
+.idea/
