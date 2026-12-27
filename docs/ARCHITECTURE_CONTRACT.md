@@ -27,6 +27,8 @@
 tactical hero/
 ├── README.md
 ├── .gitignore
+├── assets/
+│   └── map01/                          # ไฟล์ PNG ต้นฉบับฉากแมพ 1 (27 ไฟล์) สำหรับอัปโหลดขึ้น Roblox
 ├── docs/
 │   ├── DESIGN_CONTRACT.md              # สเปกศิลป์, Spritesheet, Wireframe, กฎ Roblox
 │   ├── ARCHITECTURE_CONTRACT.md        # เอกสารฉบับนี้ (โครงสร้างระบบ, Data/API Contract)
@@ -45,6 +47,7 @@ tactical hero/
     │       ├── Config/
     │       │   ├── Theme.luau          # สี, ฟอนต์, 9-Slice, ค่า Scale 480x224 / 288x200
     │       │   ├── AssetRegistry.luau  # ศูนย์รวม rbxassetid + Spec Spritesheet ทั้งเกม
+    │       │   ├── Map01Assets.luau    # ขนาดภาพและพิกัด Atlas ของฉากแมพ 1 (ไม่เก็บ ID)
     │       │   ├── Localization.luau   # พจนานุกรม TH / EN + ฟังก์ชันแปล
     │       │   └── EconomyConfig.luau  # ค่าคงที่ราคา, เสบียง, รางวัลเงินถาวร, Robux Product IDs
     │       └── Data/
