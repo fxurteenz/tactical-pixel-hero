@@ -5,6 +5,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local Fusion = require(ReplicatedStorage.Packages.Fusion)
 local Theme = require(ReplicatedStorage.Shared.Config.Theme)
@@ -28,7 +29,9 @@ local function DevDebugBar(scope: Scope, props: DevDebugBarProps): GuiObject?
 	end
 
 	local state = props.AppState
-	local collapsed = scope:Value(false)
+	-- Starts collapsed on short phone screens, where it would cover the bottom controls
+	local camera = Workspace.CurrentCamera
+	local collapsed = scope:Value(camera ~= nil and camera.ViewportSize.Y < 480)
 	local devLabelText = state:Text(scope, "dev_label")
 
 	local hasActiveRun = scope:Computed(function(use)

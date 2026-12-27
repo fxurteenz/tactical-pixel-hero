@@ -614,6 +614,10 @@ function BattleStageView.MountBattlePrepStage(
 				dragBtn.Parent = holder
 
 				dragBtn.InputBegan:Connect(function(input: InputObject)
+					-- A finger sliding onto this hero mid-drag also fires InputBegan, with state Change
+					if input.UserInputState ~= Enum.UserInputState.Begin then
+						return
+					end
 					if
 						input.UserInputType == Enum.UserInputType.MouseButton1
 						or input.UserInputType == Enum.UserInputType.Touch

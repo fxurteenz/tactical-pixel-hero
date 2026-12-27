@@ -9,6 +9,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
 
 local Fusion = require(ReplicatedStorage.Packages.Fusion)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -50,6 +51,8 @@ export type BattlePrepParams = {
 	OnOpenSettings: () -> (),
 	OnStartBattle: (placements: { CombatPlacement }) -> (),
 }
+
+local SHORT_SCREEN_HEIGHT = 480
 
 -- Tiles the hero can hit from (col, row), diagonals included; same rule as the fight
 local function computeRangeCells(heroId: string, col: number, row: number): { { col: number, row: number } }
@@ -470,6 +473,10 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 			AutoButtonColor = false,
 			Text = "",
 			[Fusion.OnEvent "InputBegan"] = function(input: InputObject)
+				-- A finger sliding onto this card mid-drag also fires InputBegan, with state Change
+				if input.UserInputState ~= Enum.UserInputState.Begin then
+					return
+				end
 				if
 					input.UserInputType == Enum.UserInputType.MouseButton1
 					or input.UserInputType == Enum.UserInputType.Touch
@@ -583,6 +590,17 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 		}
 	end)
 
+	-- Short screens (phones in landscape): the dock sits at the bottom edge and the hint gives way,
+	-- so both leave the 7x7 grid tappable. Warnings and enemy info still show.
+	local isShortScreen = scope:Value(false)
+	table.insert(
+		scope,
+		params.StageScaler:OnScaleChanged(function()
+			local camera = Workspace.CurrentCamera
+			isShortScreen:set(camera ~= nil and camera.ViewportSize.Y < SHORT_SCREEN_HEIGHT)
+		end)
+	)
+
 	return scope:New "Frame" {
 		Name = "BattlePrepScreen",
 		Size = UDim2.fromScale(1, 1),
@@ -604,6 +622,9 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 				AnchorPoint = Vector2.new(0.5, 0),
 				Position = UDim2.new(0.5, 0, 0, Theme.Layout.TopBarHeight + Theme.Layout.SafeMarginY * 2 + 2),
 				Size = UDim2.new(0.76, 0, 0, 32),
+				Visible = scope:Computed(function(use)
+					return not use(isShortScreen) or use(warningTextVal) ~= "" or use(inspectedEnemyVal) ~= nil
+				end),
 				BackgroundColor3 = Theme.Colors.BackdropDark,
 				BackgroundTransparency = 0.14,
 				BorderColor3 = scope:Computed(function(use)
@@ -646,17 +667,22 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 			PixelPanel(scope, {
 				Name = "BottomDock",
 				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.new(0.5, 0, 1, -52),
-				Size = UDim2.new(1, -24, 0, 84),
+				Position = scope:Computed(function(use)
+					return UDim2.new(0.5, 0, 1, if use(isShortScreen) then -2 else -52)
+				end),
+				Size = scope:Computed(function(use)
+					return UDim2.new(1, -24, 0, if use(isShortScreen) then 72 else 84)
+				end),
 				BackgroundColor3 = Theme.Colors.PanelBg,
 				BackgroundTransparency = 0.08,
 				BorderColor3 = Theme.Colors.BorderLight,
-				Padding = 8,
+				Padding = 2,
 				Children = {
 					-- Scrollable Team Cards (left/center)
 					scope:New "ScrollingFrame" {
 						Name = "TeamDockScroll",
-						Size = UDim2.new(1, -274, 1, 0),
+						Position = UDim2.fromOffset(6, 0),
+						Size = UDim2.new(1, -286, 1, 0),
 						BackgroundTransparency = 1,
 						BorderSizePixel = 0,
 						ScrollingDirection = Enum.ScrollingDirection.X,
@@ -677,7 +703,7 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 					scope:New "Frame" {
 						Name = "FightActions",
 						AnchorPoint = Vector2.new(1, 0.5),
-						Position = UDim2.fromScale(1, 0.5),
+						Position = UDim2.new(1, -6, 0.5, 0),
 						Size = UDim2.fromOffset(264, 62),
 						BackgroundTransparency = 1,
 						[Fusion.Children] = {
