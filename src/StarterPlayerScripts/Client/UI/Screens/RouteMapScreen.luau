@@ -367,7 +367,6 @@ local function RouteMapScreen(scope: Scope, params: RouteMapParams): Frame
 		ScrollBarThickness = 8,
 		ScrollBarImageColor3 = Theme.Colors.AccentGold,
 		CanvasSize = UDim2.fromOffset(MAP_W, MAP_H),
-		CanvasPosition = Vector2.new(targetScrollX, 0),
 		[Fusion.Children] = {
 			scope:New "Frame" {
 				Name = "MapCanvas",
@@ -396,7 +395,8 @@ local function RouteMapScreen(scope: Scope, params: RouteMapParams): Frame
 	end
 
 	local sizeConn: RBXScriptConnection? = nil
-	local function focusVertically()
+	-- Set once the window has a size: a CanvasPosition set before CanvasSize is clamped back to 0
+	local function focusFrontier()
 		local windowHeight = mapScroll.AbsoluteWindowSize.Y
 		if windowHeight <= 0 then
 			return
@@ -407,9 +407,9 @@ local function RouteMapScreen(scope: Scope, params: RouteMapParams): Frame
 		end
 		local maxY = math.max(0, MAP_H - windowHeight)
 		local y = math.clamp(getFocusY() - windowHeight / 2, 0, maxY)
-		mapScroll.CanvasPosition = Vector2.new(mapScroll.CanvasPosition.X, math.round(y))
+		mapScroll.CanvasPosition = Vector2.new(targetScrollX, math.round(y))
 	end
-	sizeConn = mapScroll:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(focusVertically)
+	sizeConn = mapScroll:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(focusFrontier)
 	table.insert(scope, function()
 		if sizeConn then
 			sizeConn:Disconnect()
