@@ -104,6 +104,37 @@ local function makeEnemySprite(
 	}
 end
 
+-- Map 1 monster sheets: rows 3 (Burst) and 5 (Hit/Die) are not drawn; only Tani and Krahang have row 4 (Ultimate)
+local MONSTER_ANIMS: { [Types.AnimName]: AnimClipSpec } = {
+	Idle = STANDARD_HERO_ANIMS.Idle,
+	Walk = STANDARD_HERO_ANIMS.Walk,
+	Attack = STANDARD_HERO_ANIMS.Attack,
+}
+
+-- Final monster art: assets/monsters/map01/mob_m01_{name}.png
+local function makeMonsterSprite(
+	name: string,
+	colorHex: string,
+	label: string,
+	bodySize: Vector2,
+	gridScale: number,
+	hasUltimate: boolean,
+	imageId: string?
+): SpriteSheetSpec
+	return {
+		id = "mob_m01_" .. name,
+		imageId = imageId or "",
+		frameSize = Vector2.new(96, 72),
+		bodySize = bodySize,
+		gridScale = gridScale,
+		defaultFacing = "right",
+		anchor = Vector2.new(0.5, 1),
+		wireframeColor = Color3.fromHex(colorHex),
+		wireframeLabel = label,
+		animations = if hasUltimate then HUMAN_HERO_ANIMS else MONSTER_ANIMS,
+	}
+end
+
 -- Map 1 image IDs (exact 27 keys matching Map01Assets.Sizes)
 local Images: { [string]: string } = {
 	m01_map_bg = "rbxassetid://122243500631449",
@@ -172,13 +203,12 @@ local Sprites: { [string]: SpriteSheetSpec } = {
 	hero_race5_assassin = makeHeroSprite("hero_race5_assassin", "#9c3440", "R5A"),
 	hero_race5_tank = makeHeroSprite("hero_race5_tank", "#36446e", "R5T"),
 
-	-- Map 1 Monsters (32x32) & Bosses (48x48)
-	mob_m01_gecko = makeEnemySprite("mob_m01_gecko", "#78a858", "GCK", Vector2.new(32, 32)),
-	mob_m01_scorpion = makeEnemySprite("mob_m01_scorpion", "#c07048", "SCP", Vector2.new(32, 32)),
-	mob_m01_locust = makeEnemySprite("mob_m01_locust", "#88a448", "LCT", Vector2.new(32, 32)),
-	mob_m01_vulture = makeEnemySprite("mob_m01_vulture", "#8c7068", "VLT", Vector2.new(32, 32)),
-	mob_m01_snake = makeEnemySprite("mob_m01_snake", "#a48450", "SNK", Vector2.new(32, 32)),
-	mob_m01_hound = makeEnemySprite("mob_m01_hound", "#9c5c48", "HND", Vector2.new(32, 32)),
+	-- Map 1 Monsters (96x72) & Bosses (48x48 placeholders)
+	mob_m01_monkey = makeMonsterSprite("monkey", "#8c705c", "MNK", Vector2.new(44, 30), 0.5, false),
+	mob_m01_tani = makeMonsterSprite("tani", "#4c9850", "TNI", Vector2.new(51, 41), 0.43, true),
+	mob_m01_pigeon = makeMonsterSprite("pigeon", "#94a4c0", "PGN", Vector2.new(43, 38), 0.43, false),
+	mob_m01_mosquito = makeMonsterSprite("mosquito", "#a83048", "MSQ", Vector2.new(39, 37), 0.5, false),
+	mob_m01_krahang = makeMonsterSprite("krahang", "#cc8c60", "KRH", Vector2.new(58, 41), 0.43, true),
 	boss_m01_alpha_scorpion = makeEnemySprite("boss_m01_alpha_scorpion", "#b84438", "B08", Vector2.new(48, 48)),
 	boss_m01_buffalo = makeEnemySprite("boss_m01_buffalo", "#663858", "B15", Vector2.new(48, 48)),
 }
@@ -195,6 +225,19 @@ local Effects: { [string]: EffectSheetSpec } = {
 	fx_human_assassin_ult_shadows = makeEffect("fx_human_assassin_ult_shadows", Vector2.new(144, 144), 7, Vector2.new(72, 112), "rbxassetid://136566380509787"),
 	fx_human_tank_ult_greathammer = makeEffect("fx_human_tank_ult_greathammer", Vector2.new(144, 176), 7, Vector2.new(72, 128), "rbxassetid://96677016906854"),
 	fx_human_tank_ult_quake = makeEffect("fx_human_tank_ult_quake", Vector2.new(48, 88), 6, Vector2.new(24, 76), "rbxassetid://103932707984433"),
+
+	-- Map 1 monsters (assets/monsters/map01/fx_mob_m01_*.png); attach points are in docs/MONSTERS_MAP01.md
+	fx_mob_m01_monkey_bullet = makeEffect("fx_mob_m01_monkey_bullet", Vector2.new(16, 8), 1, Vector2.new(8, 4)),
+	fx_mob_m01_monkey_hit = makeEffect("fx_mob_m01_monkey_hit", Vector2.new(32, 32), 4, Vector2.new(16, 16)),
+	fx_mob_m01_tani_hit = makeEffect("fx_mob_m01_tani_hit", Vector2.new(48, 48), 5, Vector2.new(24, 26)),
+	fx_mob_m01_pigeon_hit = makeEffect("fx_mob_m01_pigeon_hit", Vector2.new(40, 40), 4, Vector2.new(20, 21)),
+	fx_mob_m01_mosquito_hit = makeEffect("fx_mob_m01_mosquito_hit", Vector2.new(40, 40), 4, Vector2.new(24, 22)),
+	fx_mob_m01_krahang_gust = makeEffect("fx_mob_m01_krahang_gust", Vector2.new(32, 32), 4, Vector2.new(16, 16)),
+	fx_mob_m01_krahang_hit = makeEffect("fx_mob_m01_krahang_hit", Vector2.new(40, 40), 4, Vector2.new(20, 20)),
+	fx_mob_m01_tani_ult_tree = makeEffect("fx_mob_m01_tani_ult_tree", Vector2.new(144, 176), 7, Vector2.new(72, 140)),
+	fx_mob_m01_tani_ult_leaf = makeEffect("fx_mob_m01_tani_ult_leaf", Vector2.new(48, 88), 6, Vector2.new(24, 76)),
+	fx_mob_m01_krahang_ult_tray = makeEffect("fx_mob_m01_krahang_ult_tray", Vector2.new(64, 64), 4, Vector2.new(32, 32)),
+	fx_mob_m01_krahang_ult_storm = makeEffect("fx_mob_m01_krahang_ult_storm", Vector2.new(144, 176), 7, Vector2.new(72, 140)),
 }
 
 local AssetRegistry = {
