@@ -51,6 +51,8 @@ tactical hero/
     │       │   ├── Localization.luau   # พจนานุกรม TH / EN + ฟังก์ชันแปล
     │       │   ├── CombatConfig.luau   # กติกาไฟต์ร่วม: ระเบิดพลัง, คิวอัลติ 1.2 วินาที, ค่าต่อเลเวล
     │       │   └── EconomyConfig.luau  # ค่าคงที่ราคา, เสบียง, รางวัลเงินถาวร, Robux Product IDs
+    │       ├── Combat/
+    │       │   └── Targeting.luau      # เลือกเป้าใกล้สุด, นับระยะเฉียง, มุมยิง (ใช้ร่วม Server/Client)
     │       └── Data/
     │           ├── HeroData.luau       # ข้อมูลฮีโร่ 25 ตัว (5 เผ่า × 5 คลาส)
     │           ├── SkillData.luau      # ข้อมูลสกิลติดตัว 36 ชิ้น (ติดแท็ก mvp = true 13 ชิ้น)
@@ -234,6 +236,8 @@ export type PassiveSkillDef = {
 
 **กติกาคิวอัลติ (`CombatSimulator` ต้องทำตาม)**: หลังฮีโร่ตัวหนึ่งใช้อัลติ เพื่อนทีมเดียวกันต้องรอ `CombatConfig.UltimateQueueSeconds` จึงใช้ได้ ระหว่างรอให้ตีปกติต่อ และแสตคที่เต็มแล้วไม่หาย
 
+**กติกาเล็งเป้า (`CombatSimulator` ต้องเรียก `Shared/Combat/Targeting.luau`)**: ฮีโร่ทุกคลาสใช้ `pickTarget` เพื่อเลือกศัตรูที่ใกล้ที่สุด ช่องเฉียงนับเป็น 1 ช่อง จึงตีและยิงเฉียงได้ ส่วนการเดินยังเป็นขึ้น ลง ซ้าย ขวา ภาพกระสุนหมุนตาม `getAim`
+
 ### 4.3 `PlayerProfile` & `ActiveRunSnapshot` (Persistence Contract)
 โครงสร้างนี้ใช้เก็บใน DataStore และส่งให้ Client เมื่อเข้าเกม เพื่อให้รองรับ **หลุดแล้วเล่นต่อจุดเดิมได้ 100%** และ **กันผู้เล่นออกเข้าใหม่เพื่อสุ่มของใหม่**:
 
@@ -359,7 +363,7 @@ Client **ห้าม** ยิง RemoteEvent/RemoteFunction กระจาย�
 ### 5.2 เมธอดสำหรับ Milestone 2–4 (Run Loop — จอง Signature ไว้ล่วงหน้า)
 - `SelectMapNode(nodeId: string)` — ตรวจว่าโหนดเชื่อมต่อจากตำแหน่งปัจจุบันจริง
 - `EquipSkill(heroInstanceId, skillId, slotType)` / `UnequipSkill(...)` — ตรวจเฉพาะนอกไฟต์, ห้ามชื่อซ้ำ, ถอดสกิลเปิดช่องแล้วคืนสกิลในช่องที่ปิดเข้า `skillBag` อัตโนมัติ
-- `SubmitBattlePlacement(placements: { CombatPlacement })` — ตรวจเสบียง (`supplyUsed <= supplyCap`), พิกัด `0..4`, คำนวณไฟต์, เซฟผล, คืน `CombatReplayLog`
+- `SubmitBattlePlacement(placements: { CombatPlacement })` — ตรวจเสบียง (`supplyUsed <= supplyCap`), พิกัด `0..6`, คำนวณไฟต์, เซฟผล, คืน `CombatReplayLog`
 - `RetryAfterDefeat(currency: "permanent_gold" | "robux")` — หัก `30 เงินถาวร` หรือเปิดจ่าย `19 Robux`, คืนเลือดฮีโร่กลับเป็น `preBattleHp`, เปลี่ยน phase เป็น `"battle_prep"`
 - `BuyShopItem(offerId)` / `ToggleLockShopItem(offerId)` / `ResolveEventChoice(choiceId)`
 
