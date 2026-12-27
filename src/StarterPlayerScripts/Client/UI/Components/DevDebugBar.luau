@@ -5,13 +5,13 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local Workspace = game:GetService("Workspace")
 
 local Fusion = require(ReplicatedStorage.Packages.Fusion)
 local Theme = require(ReplicatedStorage.Shared.Config.Theme)
 
 local UIRoot = script.Parent.Parent
 local AppState = require(UIRoot.AppState)
+local ShortScreen = require(UIRoot.ShortScreen)
 local PixelPanel = require(UIRoot.Components.PixelPanel)
 local PixelButton = require(UIRoot.Components.PixelButton)
 
@@ -29,9 +29,16 @@ local function DevDebugBar(scope: Scope, props: DevDebugBarProps): GuiObject?
 	end
 
 	local state = props.AppState
-	-- Starts collapsed on short phone screens, where it would cover the bottom controls
-	local camera = Workspace.CurrentCamera
-	local collapsed = scope:Value(camera ~= nil and camera.ViewportSize.Y < 480)
+	-- Short phone screens: starts collapsed at the right edge, clear of the grid and the bottom controls
+	local isShortScreen = ShortScreen(scope)
+	local collapsedChoice = scope:Value(nil :: boolean?)
+	local collapsed = scope:Computed(function(use): boolean
+		local choice = use(collapsedChoice)
+		if choice ~= nil then
+			return choice
+		end
+		return use(isShortScreen)
+	end)
 	local devLabelText = state:Text(scope, "dev_label")
 
 	local hasActiveRun = scope:Computed(function(use)
@@ -40,11 +47,15 @@ local function DevDebugBar(scope: Scope, props: DevDebugBarProps): GuiObject?
 
 	return PixelPanel(scope, {
 		Name = "DevDebugBar",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -6),
+		AnchorPoint = scope:Computed(function(use)
+			return if use(isShortScreen) then Vector2.new(1, 0) else Vector2.new(0.5, 1)
+		end),
+		Position = scope:Computed(function(use)
+			return if use(isShortScreen) then UDim2.new(1, -2, 0, 74) else UDim2.new(0.5, 0, 1, -6)
+		end),
 		Size = scope:Computed(function(use)
 			if use(collapsed) then
-				return UDim2.fromOffset(140, 34)
+				return UDim2.fromOffset(if use(isShortScreen) then 76 else 140, 34)
 			end
 			return if use(hasActiveRun)
 				then UDim2.fromOffset(666, 42)
@@ -70,12 +81,14 @@ local function DevDebugBar(scope: Scope, props: DevDebugBarProps): GuiObject?
 					return if use(collapsed) then (label .. " ▲") else (label .. " ▼")
 				end),
 				Variant = "ghost",
-				Size = UDim2.fromOffset(118, 32),
+				Size = scope:Computed(function(use)
+					return UDim2.fromOffset(if use(isShortScreen) then 66 else 118, 32)
+				end),
 				MinHeight = 32,
 				TextSize = 11,
 				LayoutOrder = 1,
 				OnClick = function()
-					collapsed:set(not Fusion.peek(collapsed))
+					collapsedChoice:set(not Fusion.peek(collapsed))
 				end,
 			}),
 			scope:New "Frame" {

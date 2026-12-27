@@ -9,7 +9,6 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
-local Workspace = game:GetService("Workspace")
 
 local Fusion = require(ReplicatedStorage.Packages.Fusion)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -29,6 +28,7 @@ local AudioService = require(ClientRoot.Services.AudioService)
 
 local UIRoot = script.Parent.Parent
 local AppState = require(UIRoot.AppState)
+local ShortScreen = require(UIRoot.ShortScreen)
 local RunTopBar = require(UIRoot.Components.RunTopBar)
 local PixelPanel = require(UIRoot.Components.PixelPanel)
 local PixelButton = require(UIRoot.Components.PixelButton)
@@ -51,8 +51,6 @@ export type BattlePrepParams = {
 	OnOpenSettings: () -> (),
 	OnStartBattle: (placements: { CombatPlacement }) -> (),
 }
-
-local SHORT_SCREEN_HEIGHT = 480
 
 -- Tiles the hero can hit from (col, row), diagonals included; same rule as the fight
 local function computeRangeCells(heroId: string, col: number, row: number): { { col: number, row: number } }
@@ -592,14 +590,7 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 
 	-- Short screens (phones in landscape): the dock sits at the bottom edge and the hint gives way,
 	-- so both leave the 7x7 grid tappable. Warnings and enemy info still show.
-	local isShortScreen = scope:Value(false)
-	table.insert(
-		scope,
-		params.StageScaler:OnScaleChanged(function()
-			local camera = Workspace.CurrentCamera
-			isShortScreen:set(camera ~= nil and camera.ViewportSize.Y < SHORT_SCREEN_HEIGHT)
-		end)
-	)
+	local isShortScreen = ShortScreen(scope)
 
 	return scope:New "Frame" {
 		Name = "BattlePrepScreen",

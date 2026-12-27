@@ -18,6 +18,7 @@ local AudioService = require(ClientRoot.Services.AudioService)
 
 local UIRoot = script.Parent.Parent
 local AppState = require(UIRoot.AppState)
+local ShortScreen = require(UIRoot.ShortScreen)
 local RunTopBar = require(UIRoot.Components.RunTopBar)
 local PixelPanel = require(UIRoot.Components.PixelPanel)
 
@@ -346,6 +347,8 @@ local function RouteMapScreen(scope: Scope, params: RouteMapParams): Frame
 		end
 	end
 
+	local isShortScreen = ShortScreen(scope)
+
 	-- Compute initial horizontal scroll position centered near player's current frontier
 	local targetScrollX = 0
 	if runNow then
@@ -353,6 +356,65 @@ local function RouteMapScreen(scope: Scope, params: RouteMapParams): Frame
 		local frontierPx = (46 + (frontierStage - 1) * 62) * MAP_SCALE
 		targetScrollX = math.max(0, math.round(frontierPx - 260))
 	end
+
+	-- Where the map is taller than its frame (phones), start with the next open stages in view
+	local mapScroll = scope:New "ScrollingFrame" {
+		Name = "MapScroll",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Theme.Colors.BackdropDark,
+		BorderSizePixel = 0,
+		ScrollingDirection = Enum.ScrollingDirection.XY,
+		ScrollBarThickness = 8,
+		ScrollBarImageColor3 = Theme.Colors.AccentGold,
+		CanvasSize = UDim2.fromOffset(MAP_W, MAP_H),
+		CanvasPosition = Vector2.new(targetScrollX, 0),
+		[Fusion.Children] = {
+			scope:New "Frame" {
+				Name = "MapCanvas",
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.fromScale(0, 0.5),
+				Size = UDim2.fromOffset(MAP_W, MAP_H),
+				BackgroundTransparency = 1,
+				[Fusion.Children] = canvasChildren,
+			},
+		},
+	} :: ScrollingFrame
+
+	local function getFocusY(): number
+		local sum, count = 0, 0
+		if graphNow then
+			local statuses = Fusion.peek(mapStatuses)
+			for _, node in ipairs(graphNow.allNodes) do
+				local status = statuses[node.id]
+				if status == "open" or status == "current" then
+					sum += node.pos.Y * MAP_SCALE
+					count += 1
+				end
+			end
+		end
+		return if count > 0 then sum / count else MAP_H / 2
+	end
+
+	local sizeConn: RBXScriptConnection? = nil
+	local function focusVertically()
+		local windowHeight = mapScroll.AbsoluteWindowSize.Y
+		if windowHeight <= 0 then
+			return
+		end
+		if sizeConn then
+			sizeConn:Disconnect()
+			sizeConn = nil
+		end
+		local maxY = math.max(0, MAP_H - windowHeight)
+		local y = math.clamp(getFocusY() - windowHeight / 2, 0, maxY)
+		mapScroll.CanvasPosition = Vector2.new(mapScroll.CanvasPosition.X, math.round(y))
+	end
+	sizeConn = mapScroll:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(focusVertically)
+	table.insert(scope, function()
+		if sizeConn then
+			sizeConn:Disconnect()
+		end
+	end)
 
 	return scope:New "Frame" {
 		Name = "RouteMapScreen",
@@ -371,7 +433,10 @@ local function RouteMapScreen(scope: Scope, params: RouteMapParams): Frame
 			scope:New "Frame" {
 				Name = "MapBody",
 				Position = UDim2.new(0, 0, 0, Theme.Layout.TopBarHeight + Theme.Layout.SafeMarginY * 2),
-				Size = UDim2.new(1, 0, 1, -(Theme.Layout.TopBarHeight + Theme.Layout.SafeMarginY * 2 + 76)),
+				Size = scope:Computed(function(use)
+					local footerSpace = if use(isShortScreen) then 26 else 76
+					return UDim2.new(1, 0, 1, -(Theme.Layout.TopBarHeight + Theme.Layout.SafeMarginY * 2 + footerSpace))
+				end),
 				BackgroundTransparency = 1,
 				[Fusion.Children] = {
 					scope:New "UIPadding" {
@@ -387,27 +452,7 @@ local function RouteMapScreen(scope: Scope, params: RouteMapParams): Frame
 						BorderColor3 = Theme.Colors.AccentGold,
 						Padding = 6,
 						Children = {
-							scope:New "ScrollingFrame" {
-								Name = "MapScroll",
-								Size = UDim2.fromScale(1, 1),
-								BackgroundColor3 = Theme.Colors.BackdropDark,
-								BorderSizePixel = 0,
-								ScrollingDirection = Enum.ScrollingDirection.X,
-								ScrollBarThickness = 8,
-								ScrollBarImageColor3 = Theme.Colors.AccentGold,
-								CanvasSize = UDim2.fromOffset(MAP_W, MAP_H),
-								CanvasPosition = Vector2.new(targetScrollX, 0),
-								[Fusion.Children] = {
-									scope:New "Frame" {
-										Name = "MapCanvas",
-										AnchorPoint = Vector2.new(0, 0.5),
-										Position = UDim2.fromScale(0, 0.5),
-										Size = UDim2.fromOffset(MAP_W, MAP_H),
-										BackgroundTransparency = 1,
-										[Fusion.Children] = canvasChildren,
-									},
-								},
-							},
+							mapScroll,
 						},
 					}),
 				},
@@ -416,7 +461,9 @@ local function RouteMapScreen(scope: Scope, params: RouteMapParams): Frame
 			scope:New "TextLabel" {
 				Name = "MapFooter",
 				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.new(0.5, 0, 1, -50),
+				Position = scope:Computed(function(use)
+					return UDim2.new(0.5, 0, 1, if use(isShortScreen) then -3 else -50)
+				end),
 				Size = UDim2.new(1, -32, 0, 22),
 				BackgroundTransparency = 1,
 				FontFace = Theme.Fonts.Body,
