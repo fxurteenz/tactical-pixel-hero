@@ -221,7 +221,11 @@ export type EnemyDef = {
 	gridSpan: number, -- 1 for normal 1x1, 2 for boss 2x2
 	maxHp: number,
 	atk: number,
+	attackInterval: number, -- seconds between attacks
+	moveSpeed: number, -- tiles per second
 	range: number,
+	ultStacks: number?, -- normal attacks needed before an ultimate; nil = no ultimate
+	ult: { damageMult: number, splashMult: number }?, -- x atk on the target, x atk on the 8 tiles around it
 }
 
 export type StageEnemySpawn = {

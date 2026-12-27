@@ -15,6 +15,8 @@ local ENEMIES: { EnemyDef } = {
 		gridSpan = 1,
 		maxHp = 75,
 		atk = 12,
+		attackInterval = 1.2,
+		moveSpeed = 1.4,
 		range = 1,
 	},
 	{
@@ -26,6 +28,8 @@ local ENEMIES: { EnemyDef } = {
 		gridSpan = 1,
 		maxHp = 60,
 		atk = 14,
+		attackInterval = 1.2,
+		moveSpeed = 1.4,
 		range = 4,
 	},
 	{
@@ -37,6 +41,8 @@ local ENEMIES: { EnemyDef } = {
 		gridSpan = 1,
 		maxHp = 65,
 		atk = 13,
+		attackInterval = 1.2,
+		moveSpeed = 1.4,
 		range = 1,
 	},
 	{
@@ -48,6 +54,8 @@ local ENEMIES: { EnemyDef } = {
 		gridSpan = 1,
 		maxHp = 85,
 		atk = 15,
+		attackInterval = 1.2,
+		moveSpeed = 1.4,
 		range = 2,
 	},
 	{
@@ -59,6 +67,8 @@ local ENEMIES: { EnemyDef } = {
 		gridSpan = 1,
 		maxHp = 90,
 		atk = 16,
+		attackInterval = 1.2,
+		moveSpeed = 1.4,
 		range = 2,
 	},
 	{
@@ -70,6 +80,8 @@ local ENEMIES: { EnemyDef } = {
 		gridSpan = 1,
 		maxHp = 105,
 		atk = 17,
+		attackInterval = 1.2,
+		moveSpeed = 1.4,
 		range = 1,
 	},
 	{
@@ -81,6 +93,8 @@ local ENEMIES: { EnemyDef } = {
 		gridSpan = 2,
 		maxHp = 340,
 		atk = 24,
+		attackInterval = 1.2,
+		moveSpeed = 1.4,
 		range = 2,
 	},
 	{
@@ -92,6 +106,8 @@ local ENEMIES: { EnemyDef } = {
 		gridSpan = 2,
 		maxHp = 520,
 		atk = 30,
+		attackInterval = 1.2,
+		moveSpeed = 1.4,
 		range = 1,
 	},
 }
