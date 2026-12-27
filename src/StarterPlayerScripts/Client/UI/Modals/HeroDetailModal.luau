@@ -9,6 +9,7 @@ local Fusion = require(ReplicatedStorage.Packages.Fusion)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Theme = require(ReplicatedStorage.Shared.Config.Theme)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
+local AssetRegistry = require(ReplicatedStorage.Shared.Config.AssetRegistry)
 local Localization = require(ReplicatedStorage.Shared.Config.Localization)
 
 local UIRoot = script.Parent.Parent
@@ -43,10 +44,47 @@ local function resolveHeroName(lang: Types.Language, hero: HeroDef): string
 	return Localization.t(lang, hero.nameKey)
 end
 
+local STAT_ROW_HEIGHT = 20
+local STAT_ROWS = 4
+
+type StatRow = {
+	labelKey: string,
+	value: string,
+	unitKey: string?, -- text with an {n} slot for the value
+}
+
+-- Level 1 stats in the order shown, two per row
+local function getStatRows(hero: HeroDef): { StatRow }
+	local stats = hero.baseStats
+	return {
+		{ labelKey = "hero_stat_hp", value = tostring(stats.maxHp) },
+		{ labelKey = "hero_stat_atk", value = tostring(stats.atk) },
+		{
+			labelKey = "hero_stat_interval",
+			value = string.format("%.1f", stats.attackInterval),
+			unitKey = "hero_stat_interval_unit",
+		},
+		{ labelKey = "hero_stat_range", value = tostring(stats.range), unitKey = "hero_stat_range_unit" },
+		{
+			labelKey = "hero_stat_speed",
+			value = string.format("%.1f", stats.moveSpeed),
+			unitKey = "hero_stat_speed_unit",
+		},
+		{ labelKey = "hero_stat_supply", value = tostring(stats.supplyCost) },
+		{ labelKey = "hero_stat_stacks", value = tostring(stats.ultStacks), unitKey = "hero_stat_stacks_unit" },
+		{ labelKey = "hero_stat_ult", value = string.format("%d%%", math.round(hero.combat.ult.damageMult * 100)) },
+	}
+end
+
 local function HeroDetailModal(scope: Scope, params: HeroDetailModalParams, closeSelf: () -> ()): Frame
 	local state = params.AppState
 	local hero = params.Hero
 	local mode = params.Mode
+
+	local spriteSpec = AssetRegistry.getSpriteSpec(hero.spriteId)
+	local bodySize = if spriteSpec then spriteSpec.bodySize or spriteSpec.frameSize else Vector2.new(32, 32)
+	-- Extra room around the body so most of the attack animation stays in view
+	local previewFitArea = Vector2.new(bodySize.X * 1.6, bodySize.Y * 1.25)
 
 	local previewAnim = scope:Value("Idle" :: AnimName)
 	local previewFacing = scope:Value("right" :: Facing)
@@ -70,18 +108,57 @@ local function HeroDetailModal(scope: Scope, params: HeroDetailModalParams, clos
 			.. Localization.t(lang, "class_" .. hero.classId)
 	end)
 
-	local statsLine = scope:Computed(function(use)
-		local lang = use(state.Language)
-		return string.format(
-			"%s: %d  |  %s: %d  |  %s: %s",
-			Localization.t(lang, "hero_stat_hp"),
-			hero.baseStats.maxHp,
-			Localization.t(lang, "hero_stat_atk"),
-			hero.baseStats.atk,
-			Localization.t(lang, "hero_stat_range"),
-			Localization.format(lang, "hero_stat_range_unit", { n = hero.baseStats.range })
+	local statCells: { any } = {
+		scope:New "UIGridLayout" {
+			CellSize = UDim2.new(0.5, -3, 0, STAT_ROW_HEIGHT),
+			CellPadding = UDim2.fromOffset(6, 4),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		},
+	}
+	for idx, stat in ipairs(getStatRows(hero)) do
+		table.insert(
+			statCells,
+			scope:New "Frame" {
+				Name = "Stat_" .. stat.labelKey,
+				BackgroundColor3 = Theme.Colors.PanelSurfaceAlt,
+				BorderSizePixel = 0,
+				LayoutOrder = idx,
+				[Fusion.Children] = {
+					scope:New "UIPadding" {
+						PaddingLeft = UDim.new(0, 6),
+						PaddingRight = UDim.new(0, 6),
+					},
+					scope:New "TextLabel" {
+						Name = "Label",
+						Size = UDim2.fromScale(0.52, 1),
+						BackgroundTransparency = 1,
+						FontFace = Theme.Fonts.Body,
+						Text = state:Text(scope, stat.labelKey),
+						TextColor3 = Theme.Colors.TextSecondary,
+						TextSize = 12,
+						TextXAlignment = Enum.TextXAlignment.Left,
+						TextTruncate = Enum.TextTruncate.AtEnd,
+					},
+					scope:New "TextLabel" {
+						Name = "Value",
+						Position = UDim2.fromScale(0.52, 0),
+						Size = UDim2.fromScale(0.48, 1),
+						BackgroundTransparency = 1,
+						FontFace = Theme.Fonts.Mono,
+						Text = scope:Computed(function(use)
+							if stat.unitKey then
+								return Localization.format(use(state.Language), stat.unitKey, { n = stat.value })
+							end
+							return stat.value
+						end),
+						TextColor3 = Theme.Colors.AccentCyan,
+						TextSize = 12,
+						TextXAlignment = Enum.TextXAlignment.Right,
+					},
+				},
+			}
 		)
-	end)
+	end
 
 	local detailsText = scope:Computed(function(use)
 		local lang = use(state.Language)
@@ -231,14 +308,14 @@ local function HeroDetailModal(scope: Scope, params: HeroDetailModalParams, clos
 							}),
 						},
 					},
-					-- Middle Content: Left (Sprite + Anim Controls + Stats) | Right (PatternGrid + Skills)
+					-- Middle Content: Left (Sprite + Anim Controls) | Right (Stats + PatternGrid + Skills)
 					scope:New "Frame" {
 						Name = "Body",
 						Position = UDim2.fromOffset(0, 52),
 						Size = UDim2.new(1, 0, 1, -124),
 						BackgroundTransparency = 1,
 						[Fusion.Children] = {
-							-- Left Column (~43%): Live Sprite Stage + Anim Test Buttons + Stats
+							-- Left Column (~43%): Live Sprite Stage + Anim Test Buttons
 							scope:New "Frame" {
 								Name = "LeftColumn",
 								Size = UDim2.new(0.43, -6, 1, 0),
@@ -252,7 +329,7 @@ local function HeroDetailModal(scope: Scope, params: HeroDetailModalParams, clos
 									},
 									PixelPanel(scope, {
 										Name = "SpriteStage",
-										Size = UDim2.new(1, 0, 1, -116),
+										Size = UDim2.new(1, 0, 1, -44),
 										BackgroundColor3 = Theme.Colors.BgDeep,
 										Padding = 6,
 										LayoutOrder = 1,
@@ -261,23 +338,21 @@ local function HeroDetailModal(scope: Scope, params: HeroDetailModalParams, clos
 												SpriteId = hero.spriteId,
 												Anim = previewAnim,
 												Facing = previewFacing,
-												PixelScale = 3.0,
-												AnchorPoint = Vector2.new(0.5, 0.5),
-												Position = UDim2.fromScale(0.5, 0.52),
-												Size = UDim2.fromOffset(112, 112),
+												PixelScale = 4.0,
+												FitArea = previewFitArea,
 											}),
 										},
 									}),
-									-- 4 Animation Test Buttons (2x2 Grid)
+									-- 4 Animation Test Buttons in one row, so the hero gets the height
 									scope:New "Frame" {
 										Name = "AnimControls",
-										Size = UDim2.new(1, 0, 0, 78),
+										Size = UDim2.new(1, 0, 0, 36),
 										BackgroundTransparency = 1,
 										LayoutOrder = 2,
 										[Fusion.Children] = {
 											scope:New "UIGridLayout" {
-												CellSize = UDim2.new(0.5, -3, 0, 36),
-												CellPadding = UDim2.fromOffset(6, 6),
+												CellSize = UDim2.new(0.25, -3, 0, 36),
+												CellPadding = UDim2.fromOffset(4, 0),
 												SortOrder = Enum.SortOrder.LayoutOrder,
 											},
 											PixelButton(scope, {
@@ -327,20 +402,9 @@ local function HeroDetailModal(scope: Scope, params: HeroDetailModalParams, clos
 											}),
 										},
 									},
-									scope:New "TextLabel" {
-										Name = "StatsLine",
-										Size = UDim2.new(1, 0, 0, 22),
-										BackgroundColor3 = Theme.Colors.PanelSurfaceAlt,
-										BorderSizePixel = 0,
-										FontFace = Theme.Fonts.Mono,
-										Text = statsLine,
-										TextColor3 = Theme.Colors.AccentCyan,
-										TextSize = 12,
-										LayoutOrder = 3,
-									},
 								},
 							},
-							-- Right Column (~57%): PatternGrid + Trait / Burst / Ult Descriptions
+							-- Right Column (~57%): Stats + PatternGrid + Trait / Burst / Ult Descriptions
 							PixelPanel(scope, {
 								Name = "RightColumn",
 								AnchorPoint = Vector2.new(1, 0),
@@ -371,6 +435,24 @@ local function HeroDetailModal(scope: Scope, params: HeroDetailModalParams, clos
 												Padding = UDim.new(0, 8),
 											},
 											scope:New "TextLabel" {
+												Name = "StatsLabel",
+												Size = UDim2.new(1, 0, 0, 16),
+												BackgroundTransparency = 1,
+												FontFace = Theme.Fonts.Heading,
+												Text = state:Text(scope, "hero_stats_title"),
+												TextColor3 = Theme.Colors.TextSecondary,
+												TextSize = 12,
+												TextXAlignment = Enum.TextXAlignment.Left,
+												LayoutOrder = 1,
+											},
+											scope:New "Frame" {
+												Name = "StatsGrid",
+												Size = UDim2.new(1, 0, 0, STAT_ROWS * STAT_ROW_HEIGHT + (STAT_ROWS - 1) * 4),
+												BackgroundTransparency = 1,
+												LayoutOrder = 2,
+												[Fusion.Children] = statCells,
+											},
+											scope:New "TextLabel" {
 												Name = "PatternLabel",
 												Size = UDim2.new(1, 0, 0, 18),
 												BackgroundTransparency = 1,
@@ -379,11 +461,11 @@ local function HeroDetailModal(scope: Scope, params: HeroDetailModalParams, clos
 												TextColor3 = Theme.Colors.TextSecondary,
 												TextSize = 12,
 												TextXAlignment = Enum.TextXAlignment.Left,
-												LayoutOrder = 1,
+												LayoutOrder = 3,
 											},
 											PatternGrid(scope, {
 												Pattern = hero.patternPreview,
-												LayoutOrder = 2,
+												LayoutOrder = 4,
 											}),
 											scope:New "TextLabel" {
 												Name = "Descriptions",
@@ -397,7 +479,7 @@ local function HeroDetailModal(scope: Scope, params: HeroDetailModalParams, clos
 												TextWrapped = true,
 												TextXAlignment = Enum.TextXAlignment.Left,
 												TextYAlignment = Enum.TextYAlignment.Top,
-												LayoutOrder = 3,
+												LayoutOrder = 5,
 											},
 										},
 									},
