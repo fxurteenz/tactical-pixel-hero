@@ -21,6 +21,7 @@ local Targeting = require(ReplicatedStorage.Shared.Combat.Targeting)
 
 local ClientRoot = script.Parent.Parent.Parent
 local StageScaler = require(ClientRoot.Engine2D.StageScaler)
+local SpritePlayer = require(ClientRoot.Engine2D.SpritePlayer)
 local BattleStageView = require(ClientRoot.Engine2D.BattleStageView)
 local GameClientService = require(ClientRoot.Services.GameClientService)
 local AudioService = require(ClientRoot.Services.AudioService)
@@ -212,13 +213,22 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 	local dragStartPos: Vector2? = nil
 	local isDragActive = false
 	local dragGhost: Frame? = nil
+	local dragGhostSprite: SpritePlayer.SpritePlayerInstance? = nil
 	local stageHandle: BattleStageView.BattlePrepStageHandle
 
-	local function clearDragGhost()
+	local function destroyDragGhost()
+		if dragGhostSprite then
+			dragGhostSprite:Destroy()
+			dragGhostSprite = nil
+		end
 		if dragGhost then
 			dragGhost:Destroy()
 			dragGhost = nil
 		end
+	end
+
+	local function clearDragGhost()
+		destroyDragGhost()
 		draggingHeroId = nil
 		dragStartPos = nil
 		isDragActive = false
@@ -253,9 +263,7 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 	end
 
 	local function createDragGhost(instanceId: string, pos: Vector2)
-		if dragGhost then
-			dragGhost:Destroy()
-		end
+		destroyDragGhost()
 		local inst = findTeamHero(instanceId)
 		local def = if inst then HeroData.ById[inst.heroId] else nil
 		local spec = if def then AssetRegistry.getSpriteSpec(def.spriteId) else nil
@@ -270,6 +278,15 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 		ghost.BorderSizePixel = 0
 		ghost.ZIndex = 90
 		ghost.Parent = params.OverlayLayer
+		dragGhost = ghost
+
+		if spec and spec.imageId ~= "" then
+			ghost.BackgroundTransparency = 1
+			local sprite = SpritePlayer.new(ghost, spec)
+			sprite:SetScale(2)
+			dragGhostSprite = sprite
+			return
+		end
 
 		local st = Instance.new("UIStroke")
 		st.Thickness = 2
@@ -284,8 +301,6 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 		lbl.TextColor3 = Theme.Colors.TextPrimary
 		lbl.TextSize = 16
 		lbl.Parent = ghost
-
-		dragGhost = ghost
 	end
 
 	local function beginHeroDrag(instanceId: string, startPos: Vector2)
@@ -490,6 +505,7 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 							Anim = "Idle",
 							Facing = "right",
 							PixelScale = 1.0,
+							FitArea = if heroDef then AssetRegistry.getBodySize(heroDef.spriteId) else nil,
 						}),
 					},
 				},

@@ -242,8 +242,8 @@ local function HeroBrowserScreen(scope: Scope, params: HeroBrowserParams): Frame
 					FontFace = Theme.Fonts.Mono,
 					Text = classTag,
 					TextColor3 = Theme.Colors.AccentCyan,
-					TextSize = 13,
-					TextTruncate = Enum.TextTruncate.AtEnd,
+					TextScaled = true,
+					[Fusion.Children] = cardScope:New "UITextSizeConstraint" { MinTextSize = 10, MaxTextSize = 13 },
 				},
 				-- Center Animated Sprite Portrait
 				cardScope:New "Frame" {
@@ -300,8 +300,9 @@ local function HeroBrowserScreen(scope: Scope, params: HeroBrowserParams): Frame
 							FontFace = Theme.Fonts.Mono,
 							Text = miniStats,
 							TextColor3 = Theme.Colors.TextSecondary,
-							TextSize = 13,
+							TextScaled = true,
 							LayoutOrder = 2,
+							[Fusion.Children] = cardScope:New "UITextSizeConstraint" { MinTextSize = 10, MaxTextSize = 13 },
 						},
 						cardScope:New "TextLabel" {
 							Name = "StatusBadge",

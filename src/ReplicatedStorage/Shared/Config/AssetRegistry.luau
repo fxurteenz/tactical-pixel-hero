@@ -204,6 +204,15 @@ function AssetRegistry.getSpriteSpec(spriteId: string): SpriteSheetSpec?
 	return Sprites[spriteId]
 end
 
+-- Size in art pixels of the drawn character, without the empty room kept for weapon swings
+function AssetRegistry.getBodySize(spriteId: string): Vector2
+	local spec = Sprites[spriteId]
+	if not spec then
+		return Vector2.new(32, 32)
+	end
+	return spec.bodySize or spec.frameSize
+end
+
 function AssetRegistry.getEffectSpec(effectId: string): EffectSheetSpec?
 	return Effects[effectId]
 end
