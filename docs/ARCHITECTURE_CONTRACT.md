@@ -28,7 +28,8 @@ tactical hero/
 ├── README.md
 ├── .gitignore
 ├── assets/
-│   └── map01/                          # ไฟล์ PNG ต้นฉบับฉากแมพ 1 (27 ไฟล์) สำหรับอัปโหลดขึ้น Roblox
+│   ├── map01/                          # ไฟล์ PNG ต้นฉบับฉากแมพ 1 (27 ไฟล์) สำหรับอัปโหลดขึ้น Roblox
+│   └── monsters/map01/                 # ภาพมอนสเตอร์แมพ 1 (5 ตัว) และเอฟเฟกต์ (11 ไฟล์)
 ├── docs/
 │   ├── DESIGN_CONTRACT.md              # สเปกศิลป์, Spritesheet, Wireframe, กฎ Roblox
 │   ├── ARCHITECTURE_CONTRACT.md        # เอกสารฉบับนี้ (โครงสร้างระบบ, Data/API Contract)
