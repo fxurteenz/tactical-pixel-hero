@@ -38,6 +38,7 @@ local function makeHeroSprite(
 		id = id,
 		imageId = imageId or "",
 		frameSize = Vector2.new(32, 32),
+		gridScale = 18 / 32,
 		defaultFacing = "right",
 		anchor = Vector2.new(0.5, 1),
 		wireframeColor = Color3.fromHex(colorHex),
@@ -45,6 +46,10 @@ local function makeHeroSprite(
 		animations = STANDARD_HERO_ANIMS,
 	}
 end
+
+-- Battle grid sizes: a normal hero body (28 px) fits one 18 px cell; the tank stays a little larger than a cell
+local HERO_GRID_SCALE = 0.64
+local TANK_GRID_SCALE = 0.5
 
 -- Final human art: assets/heroes/human/hero_human_{class}.png
 local function makeHumanSprite(
@@ -60,6 +65,7 @@ local function makeHumanSprite(
 		imageId = imageId or "",
 		frameSize = frameSize,
 		bodySize = bodySize,
+		gridScale = if classId == "tank" then TANK_GRID_SCALE else HERO_GRID_SCALE,
 		defaultFacing = "right",
 		anchor = Vector2.new(0.5, 1),
 		wireframeColor = Color3.fromHex(colorHex),
@@ -89,6 +95,7 @@ local function makeEnemySprite(
 		id = id,
 		imageId = imageId or "",
 		frameSize = frameSize,
+		gridScale = (if frameSize.X > 32 then 36 else 18) / frameSize.X, -- boss 2x2 cells, others 1
 		defaultFacing = "right",
 		anchor = Vector2.new(0.5, 1),
 		wireframeColor = Color3.fromHex(colorHex),

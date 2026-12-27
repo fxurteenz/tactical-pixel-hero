@@ -19,6 +19,7 @@ export type SpriteSheetSpec = {
 	imageId: string,
 	frameSize: Vector2,
 	bodySize: Vector2?, -- drawn body inside the frame (bottom-center); nil = whole frame
+	gridScale: number?, -- extra scale on the battle grid so the body fits its 18 px cell; nil = 1
 	defaultFacing: Facing,
 	anchor: Vector2,
 	wireframeColor: Color3,

@@ -458,6 +458,7 @@ function BattleStageView.MountBattlePrepStage(
 		col: number,
 		row: number,
 		span: number,
+		gridScale: number,
 		isBoss: boolean,
 	}
 	local enemyVisuals: { UnitVisual } = {}
@@ -514,6 +515,7 @@ function BattleStageView.MountBattlePrepStage(
 				col = spawn.col,
 				row = spawn.row,
 				span = enemyDef.gridSpan,
+				gridScale = spec.gridScale or 1,
 				isBoss = enemyDef.isBoss,
 			})
 		end
@@ -530,7 +532,7 @@ function BattleStageView.MountBattlePrepStage(
 		local footLift = 2
 		local footY = origin.Y + (u.row + u.span) * cell - footLift
 		u.holder.Position = UDim2.fromOffset(math.round(centerX * scale), math.round(footY * scale))
-		u.player:SetScale(scale)
+		u.player:SetScale(scale * u.gridScale)
 		local hitPx = math.round(u.span * cell * scale)
 		u.hitButton.Position = UDim2.new(0.5, 0, 1, math.round(footLift * scale))
 		u.hitButton.Size = UDim2.fromOffset(hitPx, hitPx)
@@ -636,6 +638,7 @@ function BattleStageView.MountBattlePrepStage(
 					col = p.col,
 					row = p.row,
 					span = 1,
+					gridScale = spec.gridScale or 1,
 					isBoss = false,
 				}
 				positionUnitVisual(vis, scale)
