@@ -21,86 +21,86 @@ end
 
 local ENCOUNTER_TEMPLATES: { [number]: { StageEnemySpawn } } = {
 	[1] = {
-		{ enemyId = "mob_m01_gecko", col = 7, row = 2 },
+		{ enemyId = "mob_m01_gecko", col = 9, row = 3 },
 	},
 	[2] = {
-		{ enemyId = "mob_m01_gecko", col = 7, row = 1 },
-		{ enemyId = "mob_m01_locust", col = 7, row = 3 },
+		{ enemyId = "mob_m01_gecko", col = 9, row = 2 },
+		{ enemyId = "mob_m01_locust", col = 9, row = 4 },
 	},
 	[3] = {
-		{ enemyId = "mob_m01_gecko", col = 6, row = 2 },
-		{ enemyId = "mob_m01_scorpion", col = 9, row = 1 },
+		{ enemyId = "mob_m01_gecko", col = 8, row = 3 },
+		{ enemyId = "mob_m01_scorpion", col = 12, row = 2 },
 	},
 	[4] = {
-		{ enemyId = "mob_m01_locust", col = 6, row = 1 },
-		{ enemyId = "mob_m01_locust", col = 6, row = 3 },
-		{ enemyId = "mob_m01_scorpion", col = 9, row = 2 },
+		{ enemyId = "mob_m01_locust", col = 8, row = 2 },
+		{ enemyId = "mob_m01_locust", col = 8, row = 4 },
+		{ enemyId = "mob_m01_scorpion", col = 12, row = 3 },
 	},
 	[5] = {
-		{ enemyId = "mob_m01_gecko", col = 6, row = 2 },
-		{ enemyId = "mob_m01_vulture", col = 8, row = 1 },
-		{ enemyId = "mob_m01_scorpion", col = 9, row = 3 },
+		{ enemyId = "mob_m01_gecko", col = 8, row = 3 },
+		{ enemyId = "mob_m01_vulture", col = 11, row = 2 },
+		{ enemyId = "mob_m01_scorpion", col = 12, row = 4 },
 	},
 	[6] = {
-		{ enemyId = "mob_m01_hound", col = 6, row = 1 },
-		{ enemyId = "mob_m01_snake", col = 8, row = 3 },
-		{ enemyId = "mob_m01_vulture", col = 9, row = 1 },
+		{ enemyId = "mob_m01_hound", col = 8, row = 2 },
+		{ enemyId = "mob_m01_snake", col = 11, row = 4 },
+		{ enemyId = "mob_m01_vulture", col = 12, row = 2 },
 	},
 	[7] = {
-		{ enemyId = "mob_m01_hound", col = 6, row = 1 },
-		{ enemyId = "mob_m01_gecko", col = 6, row = 3 },
-		{ enemyId = "mob_m01_snake", col = 8, row = 2 },
-		{ enemyId = "mob_m01_scorpion", col = 10, row = 4 },
+		{ enemyId = "mob_m01_hound", col = 8, row = 2 },
+		{ enemyId = "mob_m01_gecko", col = 8, row = 4 },
+		{ enemyId = "mob_m01_snake", col = 11, row = 3 },
+		{ enemyId = "mob_m01_scorpion", col = 14, row = 6 },
 	},
-	-- Stage 8: Mid-Map Boss (2x2 spanning cols 8..9, rows 1..2 near boss crater (312, 110))
+	-- Stage 8: Mid-Map Boss (2x2 spanning cols 11..12, rows 2..3 near boss crater (312, 110))
 	[8] = {
-		{ enemyId = "boss_m01_alpha_scorpion", col = 8, row = 1 },
-		{ enemyId = "mob_m01_gecko", col = 6, row = 0 },
-		{ enemyId = "mob_m01_gecko", col = 6, row = 4 },
+		{ enemyId = "boss_m01_alpha_scorpion", col = 11, row = 2 },
+		{ enemyId = "mob_m01_gecko", col = 8, row = 0 },
+		{ enemyId = "mob_m01_gecko", col = 8, row = 6 },
 	},
 	[9] = {
-		{ enemyId = "mob_m01_hound", col = 6, row = 2 },
-		{ enemyId = "mob_m01_vulture", col = 8, row = 0 },
-		{ enemyId = "mob_m01_snake", col = 8, row = 4 },
+		{ enemyId = "mob_m01_hound", col = 8, row = 3 },
+		{ enemyId = "mob_m01_vulture", col = 11, row = 0 },
+		{ enemyId = "mob_m01_snake", col = 11, row = 6 },
 	},
 	[10] = {
-		{ enemyId = "mob_m01_hound", col = 6, row = 1 },
-		{ enemyId = "mob_m01_hound", col = 6, row = 3 },
-		{ enemyId = "mob_m01_vulture", col = 8, row = 2 },
-		{ enemyId = "mob_m01_scorpion", col = 10, row = 1 },
+		{ enemyId = "mob_m01_hound", col = 8, row = 2 },
+		{ enemyId = "mob_m01_hound", col = 8, row = 4 },
+		{ enemyId = "mob_m01_vulture", col = 11, row = 3 },
+		{ enemyId = "mob_m01_scorpion", col = 14, row = 2 },
 	},
 	[11] = {
-		{ enemyId = "mob_m01_hound", col = 6, row = 0 },
-		{ enemyId = "mob_m01_snake", col = 7, row = 2 },
-		{ enemyId = "mob_m01_vulture", col = 8, row = 4 },
-		{ enemyId = "mob_m01_scorpion", col = 10, row = 2 },
+		{ enemyId = "mob_m01_hound", col = 8, row = 0 },
+		{ enemyId = "mob_m01_snake", col = 9, row = 3 },
+		{ enemyId = "mob_m01_vulture", col = 11, row = 6 },
+		{ enemyId = "mob_m01_scorpion", col = 14, row = 3 },
 	},
 	[12] = {
-		{ enemyId = "mob_m01_hound", col = 6, row = 1 },
-		{ enemyId = "mob_m01_gecko", col = 6, row = 3 },
-		{ enemyId = "mob_m01_snake", col = 8, row = 1 },
-		{ enemyId = "mob_m01_vulture", col = 8, row = 3 },
+		{ enemyId = "mob_m01_hound", col = 8, row = 2 },
+		{ enemyId = "mob_m01_gecko", col = 8, row = 4 },
+		{ enemyId = "mob_m01_snake", col = 11, row = 2 },
+		{ enemyId = "mob_m01_vulture", col = 11, row = 4 },
 	},
 	[13] = {
-		{ enemyId = "mob_m01_hound", col = 6, row = 1 },
-		{ enemyId = "mob_m01_hound", col = 6, row = 3 },
-		{ enemyId = "mob_m01_snake", col = 8, row = 2 },
-		{ enemyId = "mob_m01_scorpion", col = 10, row = 0 },
-		{ enemyId = "mob_m01_scorpion", col = 10, row = 4 },
+		{ enemyId = "mob_m01_hound", col = 8, row = 2 },
+		{ enemyId = "mob_m01_hound", col = 8, row = 4 },
+		{ enemyId = "mob_m01_snake", col = 11, row = 3 },
+		{ enemyId = "mob_m01_scorpion", col = 14, row = 0 },
+		{ enemyId = "mob_m01_scorpion", col = 14, row = 6 },
 	},
 	[14] = {
-		{ enemyId = "mob_m01_hound", col = 6, row = 0 },
-		{ enemyId = "mob_m01_gecko", col = 6, row = 2 },
-		{ enemyId = "mob_m01_hound", col = 6, row = 4 },
-		{ enemyId = "mob_m01_vulture", col = 8, row = 1 },
-		{ enemyId = "mob_m01_snake", col = 8, row = 3 },
+		{ enemyId = "mob_m01_hound", col = 8, row = 0 },
+		{ enemyId = "mob_m01_gecko", col = 8, row = 3 },
+		{ enemyId = "mob_m01_hound", col = 8, row = 6 },
+		{ enemyId = "mob_m01_vulture", col = 11, row = 2 },
+		{ enemyId = "mob_m01_snake", col = 11, row = 4 },
 	},
 	-- Stage 15: Map 1 Final Boss (Hundred-Eyed Buffalo 2x2)
 	[15] = {
-		{ enemyId = "boss_m01_buffalo", col = 8, row = 1 },
-		{ enemyId = "mob_m01_hound", col = 6, row = 0 },
-		{ enemyId = "mob_m01_hound", col = 6, row = 4 },
-		{ enemyId = "mob_m01_scorpion", col = 10, row = 3 },
+		{ enemyId = "boss_m01_buffalo", col = 11, row = 2 },
+		{ enemyId = "mob_m01_hound", col = 8, row = 0 },
+		{ enemyId = "mob_m01_hound", col = 8, row = 6 },
+		{ enemyId = "mob_m01_scorpion", col = 14, row = 4 },
 	},
 }
 
@@ -118,12 +118,12 @@ function StageData.getStage(stageNumber: number): StageDef
 		bossGroundKey = "m01c_drought_boss_ground"
 	end
 
-	-- Select stages include a Bonus EXP tile on the Hero 5x5 side
+	-- Select stages include a Bonus EXP tile on the Hero 7x7 side
 	local bonusTiles: { { col: number, row: number } } = {}
 	if clamped % 3 == 0 or isBoss then
-		table.insert(bonusTiles, { col = 3, row = 2 })
+		table.insert(bonusTiles, { col = 5, row = 3 })
 	elseif clamped % 2 == 0 then
-		table.insert(bonusTiles, { col = 2, row = 1 })
+		table.insert(bonusTiles, { col = 3, row = 2 })
 	end
 
 	return {

@@ -1,10 +1,10 @@
 --!strict
--- Screen 6: BattlePrepScreen (Tactical 5x5 Team Deployment before Combat).
+-- Screen 6: BattlePrepScreen (Tactical 7x7 Team Deployment before Combat).
 -- Features:
---   - Renders 480x224 Stage with 11x5 24x24 Grid via BattleStageView on StageLayer
+--   - Renders 480x224 Stage with 15x7 18x18 Grid via BattleStageView on StageLayer
 --   - Dual Input: Drag-and-Drop (with OverlayLayer Drag Ghost + live Attack Range highlight) AND Tap-to-Place/Move
 --   - Real-time Supply Cap validation (respects Featherweight 1-supply skill immediately)
---   - Tap any Enemy/Boss on right side (c=6..10) to inspect HP/ATK/Range/Description
+--   - Tap any Enemy/Boss on right side (c=8..14) to inspect HP/ATK/Range/Description
 --   - Bottom Hero Team Dock + quick Skill modal button + "⚔ Start Battle!" CTA.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -49,7 +49,7 @@ export type BattlePrepParams = {
 	OnStartBattle: (placements: { CombatPlacement }) -> (),
 }
 
--- Compute tiles reachable from (col, row) on the 11x5 board based on Hero class pattern
+-- Compute tiles reachable from (col, row) on the 15x7 board based on Hero class pattern
 local function computeRangeCells(heroId: string, col: number, row: number): { { col: number, row: number } }
 	local def = HeroData.ById[heroId]
 	if not def then
@@ -58,7 +58,7 @@ local function computeRangeCells(heroId: string, col: number, row: number): { { 
 	local cells: { { col: number, row: number } } = {}
 	local range = def.baseStats.range
 
-	if def.classId == "giant" then
+	if def.classId == "tank" then
 		-- Sweeps 3 front tiles (col+1, row-1..row+1)
 		for dy = -1, 1 do
 			local tc = col + 1
@@ -67,16 +67,8 @@ local function computeRangeCells(heroId: string, col: number, row: number): { { 
 				table.insert(cells, { col = tc, row = tr })
 			end
 		end
-	elseif def.classId == "lancer" then
-		-- Pierces 2 tiles straight ahead
-		for dx = 1, 2 do
-			local tc = col + dx
-			if tc < Theme.Stage.GridCols then
-				table.insert(cells, { col = tc, row = row })
-			end
-		end
-	elseif def.classId == "warrior" then
-		-- Range 1: 8 surrounding tiles
+	elseif range <= 1 then
+		-- Range 1 (Sword, Assassin): 8 surrounding tiles
 		for dx = -1, 1 do
 			for dy = -1, 1 do
 				if not (dx == 0 and dy == 0) then
@@ -106,14 +98,14 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 	local state = params.AppState
 	local stageDef = StageData.getStage(params.StageNumber)
 
-	-- Auto-deploy starter hero #1 at (col=3, row=2) so player sees immediate tactical preview
+	-- Auto-deploy starter hero #1 at (col=5, row=3) so player sees immediate tactical preview
 	local initialPlacements: { CombatPlacement } = {}
 	local runInit = Fusion.peek(state.ActiveRun)
 	if runInit and runInit.team[1] then
 		table.insert(initialPlacements, {
 			instanceId = runInit.team[1].instanceId,
-			col = 3,
-			row = 2,
+			col = 5,
+			row = 3,
 		})
 	end
 
@@ -411,7 +403,7 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 			if hc and hr then
 				tryPlaceOrSwap(heroId, hc, hr)
 			else
-				-- Dropped outside the 5x5 hero grid -> return hero to bench
+				-- Dropped outside the 7x7 hero grid -> return hero to bench
 				benchHero(heroId)
 			end
 		end
@@ -529,7 +521,7 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 					BorderSizePixel = 0,
 					[Fusion.Children] = {
 						SpritePreview(cardScope, {
-							SpriteId = if heroDef then heroDef.spriteId else "hero_human_warrior",
+							SpriteId = if heroDef then heroDef.spriteId else "hero_human_sword",
 							Anim = "Idle",
 							Facing = "right",
 							PixelScale = 1.0,

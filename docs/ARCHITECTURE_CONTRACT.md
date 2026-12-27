@@ -12,7 +12,7 @@
 | :--- | :--- | :--- |
 | **ภาษา** | Luau (`--!strict` ทุกไฟล์) | ตรวจจับ Type ผิดพลาดก่อนรัน และให้ทีมอ่าน Contract ชัดเจน |
 | **UI Framework** | **Fusion 0.3 (`scoped` API)** | ใช้สร้าง Screens, HUD, Modals และ State Binding ที่ซับซ้อน (เช่น คลังฮีโร่, จัดสกิล 2+2 ช่อง, ร้านค้า, Localization แบบ Reactive) |
-| **2D Stage & Animation Engine** | **Imperative Luau** (`RunService.RenderStepped`) | ใช้ขับ `SpritePlayer`, `StageScaler`, ฉากเดิน, สนามสู้ `11×5`, VFX และ Object Pool เพื่อความลื่น 60 FPS บนมือถือ *(ห้ามใช้ Fusion Value ขับเฟรมแอนิเมชันรายเฟรม)* |
+| **2D Stage & Animation Engine** | **Imperative Luau** (`RunService.RenderStepped`) | ใช้ขับ `SpritePlayer`, `StageScaler`, ฉากเดิน, สนามสู้ `15×7`, VFX และ Object Pool เพื่อความลื่น 60 FPS บนมือถือ *(ห้ามใช้ Fusion Value ขับเฟรมแอนิเมชันรายเฟรม)* |
 | **Combat Simulation** | **Server-Authoritative Deterministic Luau** | Server คำนวณไฟต์ทั้ง 60 วินาทีเสร็จทันทีที่กดเริ่มสู้และบันทึกผล แล้วส่ง `CombatReplayLog` ให้ Client เล่นภาพ (กันโกงและกันออกเกมรีเซ็ตผล) |
 | **Persistence** | Roblox `DataStoreService` (แนะนำผ่าน ProfileStore / Session-Locking) | เก็บ Profile ถาวร + **Active Run Snapshot** เพื่อรองรับการหลุดแล้วกลับมาเล่นต่อจุดเดิม |
 | **Workflow & Sync** | **ไม่ใช้ Rojo** — เก็บโค้ดใน `src/` โครงสร้างตรง 1:1 กับ Roblox Studio | ซิงค์เข้า Studio ผ่าน Roblox Studio MCP หรือคัดลอกตรงตามโครงโฟลเดอร์ |
@@ -32,7 +32,7 @@ tactical hero/
 ├── docs/
 │   ├── DESIGN_CONTRACT.md              # สเปกศิลป์, Spritesheet, Wireframe, กฎ Roblox
 │   ├── ARCHITECTURE_CONTRACT.md        # เอกสารฉบับนี้ (โครงสร้างระบบ, Data/API Contract)
-│   ├── README.md                       # สเปกไฟล์ฉากแมพ 1 (480x224, ตาราง 24x24)
+│   ├── README.md                       # สเปกไฟล์ฉากแมพ 1 (480x224, ตาราง 18x18)
 │   ├── MoodBoard.md
 │   ├── ชีตนับด่าน แมพ บอส และภาพแมพ.xlsx
 │   ├── ลิสต์สกิลติดตัว.xlsx
@@ -49,6 +49,7 @@ tactical hero/
     │       │   ├── AssetRegistry.luau  # ศูนย์รวม rbxassetid + Spec Spritesheet ทั้งเกม
     │       │   ├── Map01Assets.luau    # ขนาดภาพและพิกัด Atlas ของฉากแมพ 1 (ไม่เก็บ ID)
     │       │   ├── Localization.luau   # พจนานุกรม TH / EN + ฟังก์ชันแปล
+    │       │   ├── CombatConfig.luau   # กติกาไฟต์ร่วม: ระเบิดพลัง, คิวอัลติ 1.2 วินาที, ค่าต่อเลเวล
     │       │   └── EconomyConfig.luau  # ค่าคงที่ราคา, เสบียง, รางวัลเงินถาวร, Robux Product IDs
     │       └── Data/
     │           ├── HeroData.luau       # ข้อมูลฮีโร่ 25 ตัว (5 เผ่า × 5 คลาส)
@@ -64,7 +65,7 @@ tactical hero/
     │       │   ├── AudioService.luau       # จัดการ BGM / SFX ตาม Settings
     │       │   └── GameClientService.luau  # ตัวกลางคุยกับ Server (มีโหมด Mock สำหรับ M1)
     │       ├── Engine2D/
-    │       │   ├── StageScaler.luau        # คำนวณ scale = min(W/288, H/200) และพิกัดตาราง 24x24
+    │       │   ├── StageScaler.luau        # คำนวณ scale = min(W/288, H/200) และพิกัดตาราง 18x18
     │       │   ├── SpritePlayer.luau       # เล่น Spritesheet 60 FPS + Flip + Wireframe Fallback
     │       │   ├── ScreenManager.luau      # State Machine สลับ Screen, Modal Stack, Transition
     │       │   └── ObjectPool.luau         # พูลรีไซเคิล VFX / หยดเลือด / ตัวเลขดาเมจ (M2+)
@@ -97,7 +98,7 @@ tactical hero/
             │   ├── RunService.luau         # สร้าง/อัปเดต/จบ Run + Seeded Map & Shop RNG
             │   └── CombatService.luau      # รัน Deterministic Simulator แล้วคืน ReplayLog
             └── Simulation/
-                └── CombatSimulator.luau    # ลอจิกไฟต์ 11×5 ล้วน (Pure Luau, เทสแยกได้)
+                └── CombatSimulator.luau    # ลอจิกไฟต์ 15×7 ล้วน (Pure Luau, เทสแยกได้)
 ```
 
 ### กติกาการตั้งชื่อไฟล์ Script ใน Roblox Studio
@@ -159,32 +160,36 @@ export type AnimClipSpec = {
 export type SpriteSheetSpec = {
     id: string,
     imageId: string,          -- "" = ทำงานในโหมด Wireframe Fallback อัตโนมัติ
-    frameSize: Vector2,       -- 32x32 | 48x48 | 64x48
+    frameSize: Vector2,       -- 32x32 | 48x48 | 64x48 | ฮีโร่มนุษย์ 80x56, แทงค์ 128x72
+    bodySize: Vector2?,       -- ขนาดตัวจริงในเฟรม (กลางล่าง); nil = เต็มเฟรม
     defaultFacing: Facing,    -- มาตรฐานคือ "right"
     anchor: Vector2,          -- มาตรฐานคือ Vector2.new(0.5, 1)
     wireframeColor: Color3,   -- สีสำรองตอนยังไม่มีภาพ
-    wireframeLabel: string,   -- ตัวย่อบนกล่อง Wireframe เช่น "WAR", "MAG"
+    wireframeLabel: string,   -- ตัวย่อบนกล่อง Wireframe เช่น "SWD", "MAG"
     animations: { [AnimName]: AnimClipSpec },
 }
 ```
+
+เอฟเฟกต์แยกไฟล์ใช้ `EffectSheetSpec` (`id`, `imageId`, `frameSize`, `frames`, `anchorPx`) ใน `AssetRegistry.Effects`
 
 **Public Interface ของ `SpritePlayer.luau`**:
 - `SpritePlayer.new(parent: GuiObject, spec: SpriteSheetSpec) -> SpritePlayer`
 - `:play(animName: AnimName, onComplete: (() -> ())?)`
 - `:setFacing(facing: Facing)`
 - `:setSpeedMultiplier(mult: number)` *(รองรับปุ่มเร่งความเร็ว `1x` / `2x`)*
+- `:getBody() -> GuiObject` *(กล่องขนาดตัวจริง ใช้ติดหลอดเลือด)*
 - `:setScale(pixelScale: number)` *(ซิงค์กับ `StageScaler`)*
 - `:destroy()` *(ตัดการเชื่อมต่อจาก `RenderStepped` และลบ `ImageLabel` ทันที)*
 
 ### 4.2 `HeroData` & `SkillData` Contract
 ```lua
 export type RaceId = "human" | "race_2" | "race_3" | "race_4" | "race_5"
-export type ClassId = "warrior" | "mage" | "gunner" | "lancer" | "giant"
+export type ClassId = "sword" | "gunner" | "mage" | "assassin" | "tank"
 
 export type GridOffset = { dx: number, dy: number }
 
 export type HeroDef = {
-    id: string,                     -- เช่น "human_warrior"
+    id: string,                     -- เช่น "human_sword"
     race: RaceId,
     classId: ClassId,
     nameKey: string,                -- Localization key
@@ -201,6 +206,7 @@ export type HeroDef = {
         ultStacks: number,          -- จำนวนแสตคเพื่อใช้อัลติ
         supplyCost: number,         -- ค่าเริ่มต้น 2
     },
+    combat: HeroCombatSpec,         -- ตัวคูณของตีปกติ ระเบิดพลัง และอัลติ (ดู Types.luau)
     patternPreview: { GridOffset }, -- ช่องที่จะไฮไลต์ในมินิกริด 6×3
     burstDescKey: string,
     ultDescKey: string,
@@ -225,6 +231,8 @@ export type PassiveSkillDef = {
     isMvp: boolean,                 -- ตรงกับคอลัมน์ "เวอร์ชันแรก" ใน Excel (13 ชิ้น)
 }
 ```
+
+**กติกาคิวอัลติ (`CombatSimulator` ต้องทำตาม)**: หลังฮีโร่ตัวหนึ่งใช้อัลติ เพื่อนทีมเดียวกันต้องรอ `CombatConfig.UltimateQueueSeconds` จึงใช้ได้ ระหว่างรอให้ตีปกติต่อ และแสตคที่เต็มแล้วไม่หาย
 
 ### 4.3 `PlayerProfile` & `ActiveRunSnapshot` (Persistence Contract)
 โครงสร้างนี้ใช้เก็บใน DataStore และส่งให้ Client เมื่อเข้าเกม เพื่อให้รองรับ **หลุดแล้วเล่นต่อจุดเดิมได้ 100%** และ **กันผู้เล่นออกเข้าใหม่เพื่อสุ่มของใหม่**:
@@ -395,6 +403,6 @@ export type ApiResult<T> = {
   - หากมีการเปลี่ยน Schema ใน `Types.luau`, พิกัดตาราง, ลำดับแถว Spritesheet หรือ API Signature ต้องอัปเดตเอกสารใน `docs/DESIGN_CONTRACT.md` หรือ `docs/ARCHITECTURE_CONTRACT.md` ใน PR เดียวกันเสมอ
 - **แผน Milestone ของทีม**:
   - **Milestone 1 (Pre-Game GUI Wireframe)**: `Core 2D Engine` (`EnvironmentSetup`, `StageScaler`, `SpritePlayer`, `ScreenManager`, `Localization`, `Theme`) + หน้า `0→3` (`Boot`, `MainMenu`, `HeroBrowser`, `Modals`, `RunEntryStub`) + `DevDebugBar`
-  - **Milestone 2 (Map, Walk & Battle Prep)**: `RouteMapScreen`, `WalkTransition`, `BattlePrep` (`5×5` drag-drop + range highlight + skill drawer)
+  - **Milestone 2 (Map, Walk & Battle Prep)**: `RouteMapScreen`, `WalkTransition`, `BattlePrep` (`7×7` drag-drop + range highlight + skill drawer)
   - **Milestone 3 (Combat Sim & Run Loop)**: `CombatSimulator` บน Server + `BattleReplayPlayer` + `Shop / Event / Camp / Summary` (MVP แมพ 1 + สกิล 13 ชิ้น)
   - **Milestone 4 (Persistence, Monetization & Full Content)**: `ProfileService` (DataStore) + Robux `ProcessReceipt` + แมพ 2–4 (50 ด่าน), ฮีโร่ 25 ตัว, สกิลครบ 36 ชิ้น, เปลี่ยน Wireframe เป็น Pixel Art จริง

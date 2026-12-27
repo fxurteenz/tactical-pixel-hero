@@ -129,7 +129,7 @@ local MVP_SKILLS: { PassiveSkillDef } = {
 		rarity = "rare",
 		shopPrice = 8,
 		isSlotExpander = false,
-		requiredClass = "warrior",
+		requiredClass = "sword",
 		isTeamAuraUnique = false,
 		isMvp = true,
 	},

@@ -163,7 +163,7 @@ local function TeamSkillModal(scope: Scope, params: TeamSkillModalParams, closeS
 					BorderSizePixel = 0,
 					[Fusion.Children] = {
 						SpritePreview(itemScope, {
-							SpriteId = if heroDef then heroDef.spriteId else "hero_human_warrior",
+							SpriteId = if heroDef then heroDef.spriteId else "hero_human_sword",
 							Anim = "Idle",
 							Facing = "right",
 							PixelScale = 1.2,

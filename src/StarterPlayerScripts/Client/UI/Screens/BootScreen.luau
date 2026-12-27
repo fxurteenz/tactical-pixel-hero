@@ -154,7 +154,7 @@ local function BootScreen(scope: Scope, params: BootScreenParams): Frame
 						LayoutOrder = 3,
 						[Fusion.Children] = {
 							SpritePreview(scope, {
-								SpriteId = "hero_human_warrior",
+								SpriteId = "hero_human_sword",
 								Anim = "Walk",
 								Facing = "right",
 								PixelScale = 2.4,

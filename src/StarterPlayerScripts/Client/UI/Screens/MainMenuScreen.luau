@@ -45,7 +45,7 @@ local function MainMenuScreen(scope: Scope, params: MainMenuParams): Frame
 				return heroDef.spriteId
 			end
 		end
-		return "hero_human_warrior"
+		return "hero_human_sword"
 	end)
 
 	local primaryTitle = scope:Computed(function(use)

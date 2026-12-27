@@ -34,7 +34,7 @@ local function RunEntryStubScreen(scope: Scope, params: RunEntryStubParams): Fra
 				return def.spriteId
 			end
 		end
-		return "hero_human_warrior"
+		return "hero_human_sword"
 	end)
 
 	local modeBanner = scope:Computed(function(use)

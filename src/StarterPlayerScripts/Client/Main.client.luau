@@ -1,7 +1,7 @@
 --!strict
 -- Single Client Entry Point (LocalScript in StarterPlayerScripts/Client/Main).
 -- Wires Milestone 1 (Boot -> MainMenu -> HeroBrowser + HeroDetailModal)
--- and Milestone 2 (RouteMap -> WalkTransition -> BattlePrep 5x5 + TeamSkillModal 2+2).
+-- and Milestone 2 (RouteMap -> WalkTransition -> BattlePrep 7x7 + TeamSkillModal 2+2).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 

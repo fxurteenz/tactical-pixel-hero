@@ -1,6 +1,6 @@
 # Tactical Hero (Roblox 2D Pixel Art Roguelite)
 
-เกม **2D Pixel Art Roguelite Auto-Battler** มุมสูงบน Roblox (ใช้ GUI 100% ทั้งเกม แนวนอนเท่านั้น) ผู้เล่นจัดทีมผู้กล้าต่างโลก (5 เผ่า × 5 คลาส) ลงตาราง `5×5` และเลือกสกิลติดตัวเพื่อลุย 4 แมพ 50 ด่าน
+เกม **2D Pixel Art Roguelite Auto-Battler** มุมสูงบน Roblox (ใช้ GUI 100% ทั้งเกม แนวนอนเท่านั้น) ผู้เล่นจัดทีมผู้กล้าต่างโลก (5 เผ่า × 5 คลาส) ลงตาราง `7×7` และเลือกสกิลติดตัวเพื่อลุย 4 แมพ 50 ด่าน
 
 ---
 
@@ -8,7 +8,7 @@
 
 | เอกสาร | สำหรับใคร | เนื้อหาหลัก |
 | :--- | :--- | :--- |
-| [docs/DESIGN_CONTRACT.md](docs/DESIGN_CONTRACT.md) | Designer, Pixel Artist, UI/UX, Frontend | สเปกขนาดภาพ `480×224` (`288×200` safe zone), ตาราง `24×24`, มาตรฐาน Spritesheet 6 แถว, พาเลตสี, Wireframe หน้า 0→3, กฎ Roblox Compliance |
+| [docs/DESIGN_CONTRACT.md](docs/DESIGN_CONTRACT.md) | Designer, Pixel Artist, UI/UX, Frontend | สเปกขนาดภาพ `480×224` (`288×200` safe zone), ตาราง `18×18`, มาตรฐาน Spritesheet 6 แถว, พาเลตสี, Wireframe หน้า 0→3, กฎ Roblox Compliance |
 | [docs/ARCHITECTURE_CONTRACT.md](docs/ARCHITECTURE_CONTRACT.md) | Client / Server Programmers | โครงสร้าง `src/` (1:1 กับ Roblox Studio), Fusion 0.3 + Imperative 2D Engine, `DisplayOrder`, Luau Type Contracts (`Types.luau`), API Client↔Server, Git Workflow |
 
 ---
@@ -18,6 +18,7 @@
 - [docs/สรุประบบเกม/สรุประบบเกม.md](docs/สรุประบบเกม/สรุประบบเกม.md) — กติกาหลัก วงจรการเล่น ระบบสกิล การเซฟ และเศรษฐกิจเกม
 - [docs/MoodBoard.md](docs/MoodBoard.md) — ธีม แมพ 4 โซน มอนสเตอร์ บอส จอมมาร และพาเลตสี
 - [docs/README.md](docs/README.md) — รายละเอียดไฟล์ฉากแมพ 1 (27 ไฟล์), พิกัดตารางสนามสู้ และสูตรการย่อขยาย
+- [docs/HEROES_HUMAN.md](docs/HEROES_HUMAN.md) — ภาพ ค่าสถานะ แพทเทิร์น และเอฟเฟกต์ของฮีโร่มนุษย์ 5 คลาส
 - [docs/ชีตนับด่าน แมพ บอส และภาพแมพ.xlsx](docs/ชีตนับด่าน%20แมพ%20บอส%20และภาพแมพ.xlsx) — ตารางนับด่าน บอส และรายการภาพฉาก
 - [docs/ลิสต์สกิลติดตัว.xlsx](docs/ลิสต์สกิลติดตัว.xlsx) — รายการสกิลติดตัว 36 ชิ้น (MVP 13 ชิ้น) กติกา และคอมโบ
 

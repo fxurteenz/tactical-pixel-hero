@@ -18,6 +18,7 @@ export type SpriteSheetSpec = {
 	id: string,
 	imageId: string,
 	frameSize: Vector2,
+	bodySize: Vector2?, -- drawn body inside the frame (bottom-center); nil = whole frame
 	defaultFacing: Facing,
 	anchor: Vector2,
 	wireframeColor: Color3,
@@ -25,8 +26,16 @@ export type SpriteSheetSpec = {
 	animations: { [AnimName]: AnimClipSpec },
 }
 
+export type EffectSheetSpec = {
+	id: string,
+	imageId: string,
+	frameSize: Vector2,
+	frames: number, -- one row, left to right
+	anchorPx: Vector2, -- pixel inside the frame that sits on the attach point
+}
+
 export type RaceId = "human" | "race_2" | "race_3" | "race_4" | "race_5"
-export type ClassId = "warrior" | "mage" | "gunner" | "lancer" | "giant"
+export type ClassId = "sword" | "gunner" | "mage" | "assassin" | "tank"
 
 export type GridOffset = {
 	dx: number,
@@ -44,6 +53,22 @@ export type HeroBaseStats = {
 	supplyCost: number,
 }
 
+export type HeroCombatSpec = {
+	normal: {
+		splashMult: number, -- damage on extra tiles (x normal damage); 0 = target only
+		ambushMult: number, -- damage when the target is busy fighting another hero; 1 = no bonus
+	},
+	burst: { -- multipliers during the opening power burst
+		atkMult: number,
+		intervalMult: number,
+		damageTakenMult: number,
+	},
+	ult: {
+		damageMult: number, -- x atk on the main target (every hit tile for tank)
+		splashMult: number, -- x atk on the 8 tiles around the target; 0 = none
+	},
+}
+
 export type HeroDef = {
 	id: string,
 	race: RaceId,
@@ -54,6 +79,7 @@ export type HeroDef = {
 	isStarterFree: boolean,
 	isImplemented: boolean,
 	baseStats: HeroBaseStats,
+	combat: HeroCombatSpec,
 	patternPreview: { GridOffset },
 	burstDescKey: string,
 	ultDescKey: string,
@@ -199,8 +225,8 @@ export type EnemyDef = {
 
 export type StageEnemySpawn = {
 	enemyId: string,
-	col: number, -- 6..10
-	row: number, -- 0..4
+	col: number, -- 8..14
+	row: number, -- 0..6
 }
 
 export type StageDef = {

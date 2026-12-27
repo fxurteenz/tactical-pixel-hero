@@ -12,6 +12,8 @@ local RunService = game:GetService("RunService")
 
 local Types = require(ReplicatedStorage.Shared.Types)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
+local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
+local Theme = require(ReplicatedStorage.Shared.Config.Theme)
 local HeroData = require(ReplicatedStorage.Shared.Data.HeroData)
 local SkillData = require(ReplicatedStorage.Shared.Data.SkillData)
 local StageData = require(ReplicatedStorage.Shared.Data.StageData)
@@ -71,7 +73,7 @@ local function createMockSavedRun(starterHeroId: string): ActiveRunSnapshot
 		end
 	end
 
-	local heroDef = HeroData.ById[starterHeroId] or HeroData.ById["human_warrior"]
+	local heroDef = HeroData.ById[starterHeroId] or HeroData.ById["human_sword"]
 	local mageDef = HeroData.ById["human_mage"]
 	local gunnerDef = HeroData.ById["human_gunner"]
 
@@ -128,8 +130,7 @@ local GameClientService = {}
 function GameClientService.GetHeroMaxHp(inst: RunHeroInstance): number
 	local def = HeroData.ById[inst.heroId]
 	local base = if def then def.baseStats.maxHp else 100
-	-- +10% max HP per level above 1 (prototype scaling)
-	return math.round(base * (1 + (inst.level - 1) * 0.10))
+	return math.round(base * (1 + (inst.level - 1) * CombatConfig.HpPerLevel))
 end
 
 function GameClientService.GetHeroSupplyCost(inst: RunHeroInstance): number
@@ -558,7 +559,7 @@ function GameClientService.MockCompleteBattle(
 	end
 	local supplyUsed = 0
 	for _, p in ipairs(placements) do
-		if p.col < 0 or p.col > 4 or p.row < 0 or p.row > 4 then
+		if p.col < 0 or p.col > Theme.Stage.HeroMaxCol or p.row < 0 or p.row >= Theme.Stage.GridRows then
 			return { ok = false, errorCode = "INVALID_PLACEMENT" }
 		end
 		local inst = findHeroInstance(run, p.instanceId)
@@ -624,7 +625,7 @@ function GameClientService.DevToggleMockActiveRun(): ApiResult<{ profile: Player
 	if _mockProfile.activeRun ~= nil then
 		_mockProfile.activeRun = nil
 	else
-		_mockProfile.activeRun = createMockSavedRun("human_warrior")
+		_mockProfile.activeRun = createMockSavedRun("human_sword")
 		_mockProfile.bestStage = math.max(_mockProfile.bestStage, 6)
 	end
 	return { ok = true, data = { profile = deepCopy(_mockProfile) } }
@@ -642,7 +643,7 @@ function GameClientService.DevAddRandomSkillToBag(): ApiResult<{ profile: Player
 	if not RunService:IsStudio() or not _mockProfile.activeRun then
 		return { ok = false, errorCode = "DEV_ONLY" }
 	end
-	-- Prioritize key test skills first: Heavy Pouch (expander), Featherweight (supply 1), Overburdened (expander), Relentless Bite (warrior-only)
+	-- Prioritize key test skills first: Heavy Pouch (expander), Featherweight (supply 1), Overburdened (expander), Relentless Bite (sword-only)
 	local priority = { "heavy_pouch", "featherweight", "overburdened", "relentless_bite", "shoulder_to_shoulder", "small_fang", "first_aid" }
 	_devSkillCursor = (_devSkillCursor % #priority) + 1
 	table.insert(_mockProfile.activeRun.skillBag, priority[_devSkillCursor])
@@ -657,7 +658,7 @@ function GameClientService.DevAddHeroToTeam(): ApiResult<{ profile: PlayerProfil
 	if #run.team >= EconomyConfig.MaxTeamSize then
 		return { ok = false, errorCode = "TEAM_FULL" }
 	end
-	local pool = { "human_mage", "human_gunner", "human_lancer", "human_giant", "human_warrior" }
+	local pool = { "human_mage", "human_gunner", "human_assassin", "human_tank", "human_sword" }
 	local nextHeroId = pool[(#run.team % #pool) + 1]
 	local def = HeroData.ById[nextHeroId]
 	if def then
