@@ -52,6 +52,7 @@ tactical hero/
     │       │   ├── CombatConfig.luau   # กติกาไฟต์ร่วม: ระเบิดพลัง, คิวอัลติ 1.2 วินาที, ค่าต่อเลเวล
     │       │   └── EconomyConfig.luau  # ค่าคงที่ราคา, เสบียง, รางวัลเงินถาวร, Robux Product IDs
     │       ├── Combat/
+    │       ├── Combat/
     │       │   └── Targeting.luau      # เลือกเป้าใกล้สุด, นับระยะเฉียง, มุมยิง (ใช้ร่วม Server/Client)
     │       └── Data/
     │           ├── HeroData.luau       # ข้อมูลฮีโร่ 25 ตัว (5 เผ่า × 5 คลาส)
