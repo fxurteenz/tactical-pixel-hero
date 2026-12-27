@@ -1,6 +1,6 @@
 --!strict
 -- Central Client Reactive State built with Fusion 0.3 scoped Values & Computeds.
--- Single place that synchronizes GameClientService results to all mounted UI screens.
+-- Synchronizes GameClientService (Milestone 1 + Milestone 2) results to all mounted UI screens.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -9,6 +9,7 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local Localization = require(ReplicatedStorage.Shared.Config.Localization)
 local HeroData = require(ReplicatedStorage.Shared.Data.HeroData)
+local MapGenerator = require(ReplicatedStorage.Shared.Data.MapGenerator)
 
 local ClientRoot = script.Parent.Parent
 local AudioService = require(ClientRoot.Services.AudioService)
@@ -19,6 +20,9 @@ type PlayerProfile = Types.PlayerProfile
 type PlayerSettings = Types.PlayerSettings
 type PlayerSettingsPatch = Types.PlayerSettingsPatch
 type ActiveRunSnapshot = Types.ActiveRunSnapshot
+type MapGraph = Types.MapGraph
+type MapNodeDef = Types.MapNodeDef
+type CombatPlacement = Types.CombatPlacement
 type Language = Types.Language
 type TopUpPackId = Types.TopUpPackId
 
@@ -28,6 +32,7 @@ export type AppStateInstance = {
 	UnlockedHeroes: Fusion.Computed<{ [string]: boolean }>,
 	UnlockedCount: Fusion.Computed<number>,
 	ActiveRun: Fusion.Computed<ActiveRunSnapshot?>,
+	CurrentMapGraph: Fusion.Computed<MapGraph?>,
 	BestStage: Fusion.Computed<number>,
 	Settings: Fusion.Computed<PlayerSettings>,
 	Language: Fusion.Computed<Language>,
@@ -49,9 +54,21 @@ export type AppStateInstance = {
 	UpdateSettings: (self: AppStateInstance, patch: PlayerSettingsPatch) -> (),
 	PromptTopUp: (self: AppStateInstance, packId: TopUpPackId) -> boolean,
 
+	-- Milestone 2 Run Loop Actions
+	SelectMapNode: (self: AppStateInstance, nodeId: string) -> (boolean, MapNodeDef?, string?),
+	ReturnToMap: (self: AppStateInstance) -> (),
+	EquipSkill: (self: AppStateInstance, heroInstanceId: string, skillId: string) -> (boolean, string?),
+	UnequipSkill: (self: AppStateInstance, heroInstanceId: string, skillId: string, isExpander: boolean) -> (boolean, { string }?),
+	RestAtCamp: (self: AppStateInstance) -> boolean,
+	ResolveMockNonCombatNode: (self: AppStateInstance, grantType: "skill" | "gold") -> boolean,
+	MockCompleteBattle: (self: AppStateInstance, won: boolean, placements: { CombatPlacement }) -> (boolean, string?),
+
+	-- Studio Dev Helpers
 	DevAddGold: (self: AppStateInstance, amount: number) -> (),
 	DevToggleActiveRun: (self: AppStateInstance) -> (),
 	DevResetProfile: (self: AppStateInstance) -> (),
+	DevAddRandomSkill: (self: AppStateInstance) -> (),
+	DevAddHeroToTeam: (self: AppStateInstance) -> (),
 }
 
 local DEFAULT_SETTINGS: PlayerSettings = {
@@ -88,6 +105,14 @@ function AppState.new(rootScope: Scope): AppStateInstance
 	self.ActiveRun = rootScope:Computed(function(use)
 		local p = use(profileVal)
 		return if p then p.activeRun else nil
+	end)
+
+	self.CurrentMapGraph = rootScope:Computed(function(use): MapGraph?
+		local run = use(self.ActiveRun)
+		if not run then
+			return nil
+		end
+		return MapGenerator.generateMap1(run.seed)
 	end)
 
 	self.BestStage = rootScope:Computed(function(use)
@@ -210,6 +235,77 @@ function AppState:PromptTopUp(packId: TopUpPackId): boolean
 	return false
 end
 
+function AppState:SelectMapNode(nodeId: string): (boolean, MapNodeDef?, string?)
+	local res = GameClientService.SelectMapNode(nodeId)
+	if res.ok and res.data then
+		self:_applyProfile(res.data.profile)
+		AudioService.playSfx("confirm")
+		return true, res.data.node, nil
+	end
+	AudioService.playSfx("error")
+	return false, nil, res.errorCode
+end
+
+function AppState:ReturnToMap()
+	local res = GameClientService.ReturnToMap()
+	if res.ok and res.data then
+		self:_applyProfile(res.data.profile)
+	end
+end
+
+function AppState:EquipSkill(heroInstanceId: string, skillId: string): (boolean, string?)
+	local res = GameClientService.EquipSkill(heroInstanceId, skillId)
+	if res.ok and res.data then
+		self:_applyProfile(res.data.profile)
+		AudioService.playSfx("confirm")
+		return true, nil
+	end
+	AudioService.playSfx("error")
+	return false, res.errorCode
+end
+
+function AppState:UnequipSkill(heroInstanceId: string, skillId: string, isExpander: boolean): (boolean, { string }?)
+	local res = GameClientService.UnequipSkill(heroInstanceId, skillId, isExpander)
+	if res.ok and res.data then
+		self:_applyProfile(res.data.profile)
+		AudioService.playSfx("click")
+		return true, res.data.returnedOverflow
+	end
+	AudioService.playSfx("error")
+	return false, nil
+end
+
+function AppState:RestAtCamp(): boolean
+	local res = GameClientService.RestAtCamp()
+	if res.ok and res.data then
+		self:_applyProfile(res.data.profile)
+		AudioService.playSfx("unlock")
+		return true
+	end
+	return false
+end
+
+function AppState:ResolveMockNonCombatNode(grantType: "skill" | "gold"): boolean
+	local res = GameClientService.ResolveMockNonCombatNode(grantType)
+	if res.ok and res.data then
+		self:_applyProfile(res.data.profile)
+		AudioService.playSfx("unlock")
+		return true
+	end
+	return false
+end
+
+function AppState:MockCompleteBattle(won: boolean, placements: { CombatPlacement }): (boolean, string?)
+	local res = GameClientService.MockCompleteBattle(won, placements)
+	if res.ok and res.data then
+		self:_applyProfile(res.data.profile)
+		AudioService.playSfx(if won then "unlock" else "error")
+		return true, nil
+	end
+	AudioService.playSfx("error")
+	return false, res.errorCode
+end
+
 function AppState:DevAddGold(amount: number)
 	local res = GameClientService.DevAddPermanentGold(amount)
 	if res.ok and res.data then
@@ -228,6 +324,22 @@ function AppState:DevResetProfile()
 	local res = GameClientService.DevResetProfile()
 	if res.ok and res.data then
 		self:_applyProfile(res.data.profile)
+	end
+end
+
+function AppState:DevAddRandomSkill()
+	local res = GameClientService.DevAddRandomSkillToBag()
+	if res.ok and res.data then
+		self:_applyProfile(res.data.profile)
+		AudioService.playSfx("confirm")
+	end
+end
+
+function AppState:DevAddHeroToTeam()
+	local res = GameClientService.DevAddHeroToTeam()
+	if res.ok and res.data then
+		self:_applyProfile(res.data.profile)
+		AudioService.playSfx("confirm")
 	end
 end
 

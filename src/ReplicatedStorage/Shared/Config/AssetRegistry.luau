@@ -36,6 +36,25 @@ local function makeHeroSprite(
 	}
 end
 
+local function makeEnemySprite(
+	id: string,
+	colorHex: string,
+	label: string,
+	frameSize: Vector2,
+	imageId: string?
+): SpriteSheetSpec
+	return {
+		id = id,
+		imageId = imageId or "",
+		frameSize = frameSize,
+		defaultFacing = "right",
+		anchor = Vector2.new(0.5, 1),
+		wireframeColor = Color3.fromHex(colorHex),
+		wireframeLabel = label,
+		animations = STANDARD_HERO_ANIMS,
+	}
+end
+
 -- Map 1 image IDs (exact 27 keys matching Map01Assets.Sizes)
 local Images: { [string]: string } = {
 	m01_map_bg = "",
@@ -103,6 +122,16 @@ local Sprites: { [string]: SpriteSheetSpec } = {
 	hero_race5_gunner = makeHeroSprite("hero_race5_gunner", "#a87028", "R5G"),
 	hero_race5_lancer = makeHeroSprite("hero_race5_lancer", "#9c3440", "R5L"),
 	hero_race5_giant = makeHeroSprite("hero_race5_giant", "#36446e", "R5T"),
+
+	-- Map 1 Monsters (32x32) & Bosses (48x48)
+	mob_m01_gecko = makeEnemySprite("mob_m01_gecko", "#78a858", "GCK", Vector2.new(32, 32)),
+	mob_m01_scorpion = makeEnemySprite("mob_m01_scorpion", "#c07048", "SCP", Vector2.new(32, 32)),
+	mob_m01_locust = makeEnemySprite("mob_m01_locust", "#88a448", "LCT", Vector2.new(32, 32)),
+	mob_m01_vulture = makeEnemySprite("mob_m01_vulture", "#8c7068", "VLT", Vector2.new(32, 32)),
+	mob_m01_snake = makeEnemySprite("mob_m01_snake", "#a48450", "SNK", Vector2.new(32, 32)),
+	mob_m01_hound = makeEnemySprite("mob_m01_hound", "#9c5c48", "HND", Vector2.new(32, 32)),
+	boss_m01_alpha_scorpion = makeEnemySprite("boss_m01_alpha_scorpion", "#b84438", "B08", Vector2.new(48, 48)),
+	boss_m01_buffalo = makeEnemySprite("boss_m01_buffalo", "#663858", "B15", Vector2.new(48, 48)),
 }
 
 local AssetRegistry = {

@@ -1,6 +1,7 @@
 --!strict
 -- Studio-Only Dev Debug Bar mounted in OverlayLayer (DisplayOrder = 40).
 -- Strictly disabled outside Roblox Studio per docs/ARCHITECTURE_CONTRACT.md.
+-- Milestone 2 adds +Skill and +Hero quick buttons whenever an ActiveRun exists.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -30,14 +31,21 @@ local function DevDebugBar(scope: Scope, props: DevDebugBarProps): GuiObject?
 	local collapsed = scope:Value(false)
 	local devLabelText = state:Text(scope, "dev_label")
 
+	local hasActiveRun = scope:Computed(function(use)
+		return use(state.ActiveRun) ~= nil
+	end)
+
 	return PixelPanel(scope, {
 		Name = "DevDebugBar",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -6),
 		Size = scope:Computed(function(use)
-			return if use(collapsed)
-				then UDim2.fromOffset(140, 34)
-				else UDim2.fromOffset(480, 42)
+			if use(collapsed) then
+				return UDim2.fromOffset(140, 34)
+			end
+			return if use(hasActiveRun)
+				then UDim2.fromOffset(666, 42)
+				else UDim2.fromOffset(476, 42)
 		end),
 		BackgroundColor3 = Theme.Colors.BackdropDark,
 		BackgroundTransparency = 0.12,
@@ -86,7 +94,7 @@ local function DevDebugBar(scope: Scope, props: DevDebugBarProps): GuiObject?
 						Name = "AddGoldBtn",
 						Text = state:Text(scope, "dev_add_gold"),
 						Variant = "gold",
-						Size = UDim2.fromOffset(82, 32),
+						Size = UDim2.fromOffset(78, 32),
 						MinHeight = 32,
 						TextSize = 12,
 						LayoutOrder = 1,
@@ -98,7 +106,7 @@ local function DevDebugBar(scope: Scope, props: DevDebugBarProps): GuiObject?
 						Name = "ToggleRunBtn",
 						Text = state:Text(scope, "dev_toggle_run"),
 						Variant = "secondary",
-						Size = UDim2.fromOffset(116, 32),
+						Size = UDim2.fromOffset(108, 32),
 						MinHeight = 32,
 						TextSize = 12,
 						LayoutOrder = 2,
@@ -106,14 +114,53 @@ local function DevDebugBar(scope: Scope, props: DevDebugBarProps): GuiObject?
 							state:DevToggleActiveRun()
 						end,
 					}),
+					scope:New "Frame" {
+						Name = "RunOnlyDevGroup",
+						Size = UDim2.fromOffset(186, 32),
+						BackgroundTransparency = 1,
+						Visible = hasActiveRun,
+						LayoutOrder = 3,
+						[Fusion.Children] = {
+							scope:New "UIListLayout" {
+								FillDirection = Enum.FillDirection.Horizontal,
+								VerticalAlignment = Enum.VerticalAlignment.Center,
+								SortOrder = Enum.SortOrder.LayoutOrder,
+								Padding = UDim.new(0, 6),
+							},
+							PixelButton(scope, {
+								Name = "AddSkillBtn",
+								Text = state:Text(scope, "dev_add_skill"),
+								Variant = "success",
+								Size = UDim2.fromOffset(86, 32),
+								MinHeight = 32,
+								TextSize = 12,
+								LayoutOrder = 1,
+								OnClick = function()
+									state:DevAddRandomSkill()
+								end,
+							}),
+							PixelButton(scope, {
+								Name = "AddHeroBtn",
+								Text = state:Text(scope, "dev_add_hero"),
+								Variant = "primary",
+								Size = UDim2.fromOffset(94, 32),
+								MinHeight = 32,
+								TextSize = 12,
+								LayoutOrder = 2,
+								OnClick = function()
+									state:DevAddHeroToTeam()
+								end,
+							}),
+						},
+					},
 					PixelButton(scope, {
 						Name = "ResetBtn",
 						Text = state:Text(scope, "dev_reset"),
 						Variant = "danger",
-						Size = UDim2.fromOffset(118, 32),
+						Size = UDim2.fromOffset(112, 32),
 						MinHeight = 32,
 						TextSize = 12,
-						LayoutOrder = 3,
+						LayoutOrder = 4,
 						OnClick = function()
 							state:DevResetProfile()
 							props.OnResetNavigate()

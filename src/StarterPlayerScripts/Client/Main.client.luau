@@ -1,7 +1,7 @@
 --!strict
 -- Single Client Entry Point (LocalScript in StarterPlayerScripts/Client/Main).
--- Initializes 2D Landscape environment, StageScaler (480x224 / 288x200), Fusion 0.3 AppState,
--- ScreenManager, all Milestone 1 screens & modals, and Studio-only DevDebugBar.
+-- Wires Milestone 1 (Boot -> MainMenu -> HeroBrowser + HeroDetailModal)
+-- and Milestone 2 (RouteMap -> WalkTransition -> BattlePrep 5x5 + TeamSkillModal 2+2).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -23,11 +23,15 @@ local SettingsModal = require(Client.UI.Modals.SettingsModal)
 local CurrencyShopModal = require(Client.UI.Modals.CurrencyShopModal)
 local ConfirmModal = require(Client.UI.Modals.ConfirmModal)
 local HeroDetailModal = require(Client.UI.Modals.HeroDetailModal)
+local TeamSkillModal = require(Client.UI.Modals.TeamSkillModal)
+local RunNodeModal = require(Client.UI.Modals.RunNodeModal)
 
 local BootScreen = require(Client.UI.Screens.BootScreen)
 local MainMenuScreen = require(Client.UI.Screens.MainMenuScreen)
 local HeroBrowserScreen = require(Client.UI.Screens.HeroBrowserScreen)
-local RunEntryStubScreen = require(Client.UI.Screens.RunEntryStubScreen)
+local RouteMapScreen = require(Client.UI.Screens.RouteMapScreen)
+local WalkTransitionScreen = require(Client.UI.Screens.WalkTransitionScreen)
+local BattlePrepScreen = require(Client.UI.Screens.BattlePrepScreen)
 
 -- 1. Lock 2D Landscape viewport & build 5 ScreenGui layers (DisplayOrder 10..50)
 local layers = EnvironmentSetup.init()
@@ -35,14 +39,14 @@ local layers = EnvironmentSetup.init()
 -- 2. Initialize 2D StageScaler (480x224 centered, 288x200 safe view, dark backdrop for >2.4:1)
 local stageScaler = StageScaler.new(layers.StageLayer)
 
--- Wireframe backdrop decor inside StageRoot (replaced with real pixel scene art later)
+-- Lobby Wireframe backdrop decor inside StageRoot (sits at Ground ZIndex below Walk/Battle stages)
 do
 	local gridHint = Instance.new("Frame")
 	gridHint.Name = "LobbyWireframeDecor"
 	gridHint.Size = UDim2.fromScale(1, 1)
 	gridHint.BackgroundColor3 = Theme.Colors.BgDeep
 	gridHint.BorderSizePixel = 0
-	gridHint.ZIndex = Theme.StageZIndex.Ground
+	gridHint.ZIndex = 1
 	gridHint.Parent = stageScaler.StageRoot
 
 	local border = Instance.new("UIStroke")
@@ -61,7 +65,7 @@ local screenManager = ScreenManager.new(
 	layers.TransitionLayer
 )
 
--- 4. Register Modals
+-- 4. Register Modals (M1 + M2)
 screenManager:RegisterModal("Settings", function(modalScope, _params, closeSelf)
 	return SettingsModal(modalScope, appState, closeSelf)
 end)
@@ -78,7 +82,15 @@ screenManager:RegisterModal("HeroDetail", function(modalScope, params: HeroDetai
 	return HeroDetailModal(modalScope, params, closeSelf)
 end)
 
--- Helper navigation callbacks shared across screens
+screenManager:RegisterModal("TeamSkill", function(modalScope, params: TeamSkillModal.TeamSkillModalParams, closeSelf)
+	return TeamSkillModal(modalScope, params, closeSelf)
+end)
+
+screenManager:RegisterModal("RunNode", function(modalScope, params: RunNodeModal.RunNodeModalParams, closeSelf)
+	return RunNodeModal(modalScope, params, closeSelf)
+end)
+
+-- Shared navigation helpers
 local function openSettings()
 	screenManager:OpenModal("Settings")
 end
@@ -87,12 +99,44 @@ local function openCurrencyShop()
 	screenManager:OpenModal("CurrencyShop")
 end
 
+local function openTeamSkill(heroInstanceId: string?)
+	screenManager:OpenModal("TeamSkill", {
+		AppState = appState,
+		InitialHeroInstanceId = heroInstanceId,
+	})
+end
+
 local function goToMainMenu(useFade: boolean?)
 	screenManager:GoTo("MainMenu", nil, if useFade ~= nil then useFade else true)
 end
 
 local function goToHeroBrowser(mode: Types.HeroBrowserMode)
 	screenManager:GoTo("HeroBrowser", { Mode = mode }, true)
+end
+
+local function goToRouteMap(useFade: boolean?)
+	screenManager:GoTo("RouteMap", nil, if useFade ~= nil then useFade else true)
+end
+
+local function goToBattlePrep(stageNumber: number)
+	screenManager:GoTo("BattlePrep", { StageNumber = stageNumber }, true)
+end
+
+local function goToWalkTransition(stageNumber: number)
+	screenManager:GoTo("WalkTransition", { StageNumber = stageNumber }, true)
+end
+
+local function enterActiveRun()
+	local run = Fusion.peek(appState.ActiveRun)
+	if not run then
+		goToMainMenu(true)
+		return
+	end
+	if run.phase == "battle_prep" then
+		goToBattlePrep(run.stageNumber)
+	else
+		goToRouteMap(true)
+	end
 end
 
 local function requestAbandonRun()
@@ -119,7 +163,7 @@ local function requestAbandonRun()
 	})
 end
 
--- 5. Register Screens (0 -> 3 + Milestone 1 Handoff Stub)
+-- 5. Register Screens (Milestone 1: 0->3 + Milestone 2: 4->6)
 screenManager:RegisterScreen("Boot", function(screenScope, _params)
 	return BootScreen(screenScope, {
 		AppState = appState,
@@ -138,7 +182,7 @@ screenManager:RegisterScreen("MainMenu", function(screenScope, _params)
 		OnContinueRun = function()
 			local ok = appState:ResumeRun()
 			if ok then
-				screenManager:GoTo("RunEntryStub", nil, true)
+				enterActiveRun()
 			end
 		end,
 		OnOpenRoster = function()
@@ -185,7 +229,7 @@ screenManager:RegisterScreen("HeroBrowser", function(screenScope, params: { Mode
 				OnStartRunWithHero = function(heroId: string)
 					local ok = appState:StartNewRun(heroId)
 					if ok then
-						screenManager:GoTo("RunEntryStub", nil, true)
+						goToRouteMap(true)
 					end
 				end,
 			})
@@ -193,11 +237,72 @@ screenManager:RegisterScreen("HeroBrowser", function(screenScope, params: { Mode
 	})
 end)
 
-screenManager:RegisterScreen("RunEntryStub", function(screenScope, _params)
-	return RunEntryStubScreen(screenScope, {
+screenManager:RegisterScreen("RouteMap", function(screenScope, _params)
+	return RouteMapScreen(screenScope, {
 		AppState = appState,
 		OnBackToMenu = function()
 			goToMainMenu(true)
+		end,
+		OnOpenTeamSkill = function()
+			openTeamSkill(nil)
+		end,
+		OnOpenSettings = openSettings,
+		OnSelectNode = function(node: Types.MapNodeDef)
+			local ok, selectedNode = appState:SelectMapNode(node.id)
+			if not ok or not selectedNode then
+				return
+			end
+			if selectedNode.kind == "fight" or selectedNode.kind == "boss" then
+				goToWalkTransition(selectedNode.stage)
+			elseif selectedNode.kind == "camp" or selectedNode.kind == "shop" or selectedNode.kind == "event" then
+				screenManager:OpenModal("RunNode", {
+					AppState = appState,
+					Kind = selectedNode.kind,
+					StageNumber = selectedNode.stage,
+					OnCompletedToMap = function()
+						goToRouteMap(false)
+					end,
+				})
+			end
+		end,
+	})
+end)
+
+screenManager:RegisterScreen("WalkTransition", function(screenScope, params: { StageNumber: number }?)
+	local stageNum = if params and params.StageNumber then params.StageNumber else 1
+	return WalkTransitionScreen(screenScope, {
+		AppState = appState,
+		StageScaler = stageScaler,
+		StageNumber = stageNum,
+		OnFinished = function()
+			goToBattlePrep(stageNum)
+		end,
+	})
+end)
+
+screenManager:RegisterScreen("BattlePrep", function(screenScope, params: { StageNumber: number }?)
+	local stageNum = if params and params.StageNumber then params.StageNumber else 1
+	return BattlePrepScreen(screenScope, {
+		AppState = appState,
+		StageScaler = stageScaler,
+		OverlayLayer = layers.OverlayLayer,
+		StageNumber = stageNum,
+		OnBackToMap = function()
+			appState:ReturnToMap()
+			goToRouteMap(true)
+		end,
+		OnOpenTeamSkill = openTeamSkill,
+		OnOpenSettings = openSettings,
+		OnStartBattle = function(placements: { Types.CombatPlacement })
+			screenManager:OpenModal("RunNode", {
+				AppState = appState,
+				Kind = "battle_outcome",
+				StageNumber = stageNum,
+				Placements = placements,
+				OnCompletedToMap = function()
+					goToRouteMap(true)
+				end,
+			})
 		end,
 	})
 end)

@@ -1,8 +1,10 @@
 --!strict
--- Client <-> Server API Abstraction Layer.
--- Milestone 1 runs an in-memory Mock Backend implementing the EXACT Server validation rules
--- from docs/ARCHITECTURE_CONTRACT.md, plus Studio-only Dev helpers for testing every UI state.
--- In Milestone 2-4, swap internals to RemoteFunction/RemoteEvent calls without touching any UI screen.
+-- Client <-> Server API Abstraction Layer (Milestone 1 + Milestone 2).
+-- Runs an in-memory Mock Backend implementing exact Server validation rules from ARCHITECTURE_CONTRACT.md:
+--   - Deterministic Map 1 node traversal (MapGenerator)
+--   - Passive Skill 2+2 slot expander rules with safe overflow return to bag
+--   - Supply Cap computation (including Featherweight cost reduction)
+--   - Studio-only Dev helpers for rapid UI/UX testing.
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,12 +13,18 @@ local RunService = game:GetService("RunService")
 local Types = require(ReplicatedStorage.Shared.Types)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local HeroData = require(ReplicatedStorage.Shared.Data.HeroData)
+local SkillData = require(ReplicatedStorage.Shared.Data.SkillData)
+local StageData = require(ReplicatedStorage.Shared.Data.StageData)
+local MapGenerator = require(ReplicatedStorage.Shared.Data.MapGenerator)
 
 type PlayerProfile = Types.PlayerProfile
 type ActiveRunSnapshot = Types.ActiveRunSnapshot
+type RunHeroInstance = Types.RunHeroInstance
 type PlayerSettings = Types.PlayerSettings
 type PlayerSettingsPatch = Types.PlayerSettingsPatch
 type TopUpPackId = Types.TopUpPackId
+type CombatPlacement = Types.CombatPlacement
+type MapNodeDef = Types.MapNodeDef
 type ApiResult<T> = Types.ApiResult<T>
 
 local function deepCopy<T>(value: T): T
@@ -48,17 +56,33 @@ local function createFreshProfile(): PlayerProfile
 end
 
 local function createMockSavedRun(starterHeroId: string): ActiveRunSnapshot
+	local seed = 424242
+	local graph = MapGenerator.generateMap1(seed)
+	local cleared: { string } = {}
+	-- Walk a valid connected path from stage 1 through stage 6
+	local cur = graph.nodesByStage[1][1]
+	for _ = 1, 6 do
+		table.insert(cleared, cur.id)
+		local nextId = cur.nextIds[1]
+		if nextId and graph.nodesById[nextId] then
+			cur = graph.nodesById[nextId]
+		else
+			break
+		end
+	end
+
 	local heroDef = HeroData.ById[starterHeroId] or HeroData.ById["human_warrior"]
 	local mageDef = HeroData.ById["human_mage"]
 	local gunnerDef = HeroData.ById["human_gunner"]
+
 	return {
 		runId = HttpService:GenerateGUID(false),
-		seed = math.random(100000, 999999),
+		seed = seed,
 		mapIndex = 1,
 		stageNumber = 7,
 		phase = "map",
-		currentNodeId = "m1_n7_a",
-		clearedNodeIds = { "m1_n1", "m1_n2", "m1_n3", "m1_n4", "m1_n5", "m1_n6" },
+		currentNodeId = cleared[#cleared] or "m1_s1_c",
+		clearedNodeIds = cleared,
 		runGold = 18,
 		supplyCap = 6,
 		team = {
@@ -67,7 +91,7 @@ local function createMockSavedRun(starterHeroId: string): ActiveRunSnapshot
 				heroId = heroDef.id,
 				level = 3,
 				exp = 40,
-				currentHp = math.floor(heroDef.baseStats.maxHp * 0.85),
+				currentHp = math.floor(heroDef.baseStats.maxHp * 0.80),
 				normalSkills = { "shoulder_to_shoulder" },
 				expanderSkills = {},
 			},
@@ -76,7 +100,7 @@ local function createMockSavedRun(starterHeroId: string): ActiveRunSnapshot
 				heroId = mageDef.id,
 				level = 2,
 				exp = 15,
-				currentHp = mageDef.baseStats.maxHp,
+				currentHp = math.floor(mageDef.baseStats.maxHp * 0.65),
 				normalSkills = { "ready_stance" },
 				expanderSkills = {},
 			},
@@ -90,18 +114,44 @@ local function createMockSavedRun(starterHeroId: string): ActiveRunSnapshot
 				expanderSkills = {},
 			},
 		},
-		skillBag = { "small_fang" },
+		skillBag = { "small_fang", "heavy_pouch", "featherweight", "relentless_bite" },
 		shopOffers = nil,
 		pendingBattle = nil,
 	}
 end
 
 local _mockProfile: PlayerProfile = createFreshProfile()
+local _devSkillCursor = 0
 
 local GameClientService = {}
 
+function GameClientService.GetHeroMaxHp(inst: RunHeroInstance): number
+	local def = HeroData.ById[inst.heroId]
+	local base = if def then def.baseStats.maxHp else 100
+	-- +10% max HP per level above 1 (prototype scaling)
+	return math.round(base * (1 + (inst.level - 1) * 0.10))
+end
+
+function GameClientService.GetHeroSupplyCost(inst: RunHeroInstance): number
+	local def = HeroData.ById[inst.heroId]
+	local base = if def then def.baseStats.supplyCost else EconomyConfig.DefaultHeroSupplyCost
+	for _, skillId in ipairs(inst.normalSkills) do
+		if skillId == "featherweight" then
+			return 1
+		end
+	end
+	return base
+end
+
+function GameClientService.GetHeroMaxNormalSlots(inst: RunHeroInstance): number
+	return math.min(
+		EconomyConfig.MaxNormalSkillSlots,
+		EconomyConfig.BaseSkillSlots + #inst.expanderSkills
+	)
+end
+
 function GameClientService.ComputeAbandonReward(run: ActiveRunSnapshot): number
-	local clearedStages = math.max(0, run.stageNumber - 1)
+	local clearedStages = #run.clearedNodeIds
 	local bossesCleared = 0
 	if clearedStages >= 8 then
 		bossesCleared += 1
@@ -162,7 +212,7 @@ function GameClientService.StartNewRun(starterHeroId: string): ApiResult<{ activ
 		mapIndex = 1,
 		stageNumber = 1,
 		phase = "map",
-		currentNodeId = "m1_n1",
+		currentNodeId = "m1_s1_c",
 		clearedNodeIds = {},
 		runGold = EconomyConfig.RunStartingGold,
 		supplyCap = EconomyConfig.RunStartingSupply,
@@ -211,7 +261,7 @@ function GameClientService.AbandonRun(): ApiResult<{ permanentGoldEarned: number
 	end
 
 	local earned = GameClientService.ComputeAbandonReward(run)
-	local clearedStage = math.max(0, run.stageNumber - 1)
+	local clearedStage = #run.clearedNodeIds
 	if clearedStage > _mockProfile.bestStage then
 		_mockProfile.bestStage = clearedStage
 	end
@@ -261,8 +311,6 @@ function GameClientService.PromptTopUp(packId: TopUpPackId): ApiResult<{ profile
 		return { ok = false, errorCode = "INVALID_PACK" }
 	end
 
-	-- In production: call MarketplaceService:PromptProductPurchase(Players.LocalPlayer, foundPack.developerProductId)
-	-- In Studio Mock M1: simulate ProcessReceipt awarding Permanent Gold immediately.
 	if RunService:IsStudio() then
 		_mockProfile.permanentGold += foundPack.permanentGold
 		return {
@@ -274,7 +322,293 @@ function GameClientService.PromptTopUp(packId: TopUpPackId): ApiResult<{ profile
 	return { ok = false, errorCode = "PRODUCT_ID_NOT_CONFIGURED" }
 end
 
--- Studio-only Dev Helpers (used exclusively by DevDebugBar)
+-- =========================================================================
+-- Milestone 2 Run Loop API (Map Traversal, 2+2 Skills, Camp, Mock Battle)
+-- =========================================================================
+
+local function findHeroInstance(run: ActiveRunSnapshot, instanceId: string): RunHeroInstance?
+	for _, hero in ipairs(run.team) do
+		if hero.instanceId == instanceId then
+			return hero
+		end
+	end
+	return nil
+end
+
+local function markCurrentNodeCleared(run: ActiveRunSnapshot)
+	if not table.find(run.clearedNodeIds, run.currentNodeId) then
+		table.insert(run.clearedNodeIds, run.currentNodeId)
+	end
+	local clearedCount = #run.clearedNodeIds
+	if clearedCount > _mockProfile.bestStage then
+		_mockProfile.bestStage = clearedCount
+	end
+	run.phase = "map"
+	run.pendingBattle = nil
+end
+
+function GameClientService.SelectMapNode(nodeId: string): ApiResult<{ node: MapNodeDef, profile: PlayerProfile }>
+	local run = _mockProfile.activeRun
+	if not run then
+		return { ok = false, errorCode = "NO_ACTIVE_RUN" }
+	end
+
+	local graph = MapGenerator.generateMap1(run.seed)
+	local node = graph.nodesById[nodeId]
+	if not node then
+		return { ok = false, errorCode = "INVALID_NODE" }
+	end
+
+	local statuses = MapGenerator.getNodeStatuses(graph, run)
+	if statuses[nodeId] ~= "open" and statuses[nodeId] ~= "current" then
+		return { ok = false, errorCode = "NODE_NOT_OPEN" }
+	end
+
+	run.currentNodeId = node.id
+	run.stageNumber = node.stage
+
+	if node.kind == "fight" or node.kind == "boss" then
+		run.phase = "battle_prep"
+	elseif node.kind == "shop" then
+		run.phase = "shop"
+	elseif node.kind == "event" then
+		run.phase = "event"
+	elseif node.kind == "camp" then
+		run.phase = "camp"
+	end
+
+	return {
+		ok = true,
+		data = {
+			node = deepCopy(node),
+			profile = deepCopy(_mockProfile),
+		},
+	}
+end
+
+function GameClientService.ReturnToMap(): ApiResult<{ profile: PlayerProfile }>
+	local run = _mockProfile.activeRun
+	if not run then
+		return { ok = false, errorCode = "NO_ACTIVE_RUN" }
+	end
+	run.phase = "map"
+	return {
+		ok = true,
+		data = { profile = deepCopy(_mockProfile) },
+	}
+end
+
+function GameClientService.EquipSkill(heroInstanceId: string, skillId: string): ApiResult<{ profile: PlayerProfile }>
+	local run = _mockProfile.activeRun
+	if not run then
+		return { ok = false, errorCode = "NO_ACTIVE_RUN" }
+	end
+	if run.phase == "battle_resolved" then
+		return { ok = false, errorCode = "IN_COMBAT" }
+	end
+
+	local heroInst = findHeroInstance(run, heroInstanceId)
+	if not heroInst then
+		return { ok = false, errorCode = "HERO_NOT_FOUND" }
+	end
+	local heroDef = HeroData.ById[heroInst.heroId]
+	local skillDef = SkillData.ById[skillId]
+	if not heroDef or not skillDef then
+		return { ok = false, errorCode = "SKILL_NOT_FOUND" }
+	end
+
+	local bagIdx = table.find(run.skillBag, skillId)
+	if not bagIdx then
+		return { ok = false, errorCode = "SKILL_NOT_IN_BAG" }
+	end
+
+	if skillDef.requiredClass and skillDef.requiredClass ~= heroDef.classId then
+		return { ok = false, errorCode = "CLASS_RESTRICTED:" .. skillDef.requiredClass }
+	end
+
+	-- No duplicate skill name on the same hero
+	if table.find(heroInst.normalSkills, skillId) or table.find(heroInst.expanderSkills, skillId) then
+		return { ok = false, errorCode = "DUPLICATE_SKILL" }
+	end
+
+	if skillDef.isSlotExpander then
+		if #heroInst.expanderSkills >= EconomyConfig.MaxExpanderSkillSlots then
+			return { ok = false, errorCode = "EXPANDER_SLOTS_FULL" }
+		end
+		table.remove(run.skillBag, bagIdx)
+		table.insert(heroInst.expanderSkills, skillId)
+	else
+		local maxNormal = GameClientService.GetHeroMaxNormalSlots(heroInst)
+		if #heroInst.normalSkills >= maxNormal then
+			return { ok = false, errorCode = "NORMAL_SLOTS_FULL" }
+		end
+		table.remove(run.skillBag, bagIdx)
+		table.insert(heroInst.normalSkills, skillId)
+	end
+
+	return {
+		ok = true,
+		data = { profile = deepCopy(_mockProfile) },
+	}
+end
+
+function GameClientService.UnequipSkill(
+	heroInstanceId: string,
+	skillId: string,
+	isExpander: boolean
+): ApiResult<{ returnedOverflow: { string }, profile: PlayerProfile }>
+	local run = _mockProfile.activeRun
+	if not run then
+		return { ok = false, errorCode = "NO_ACTIVE_RUN" }
+	end
+	if run.phase == "battle_resolved" then
+		return { ok = false, errorCode = "IN_COMBAT" }
+	end
+
+	local heroInst = findHeroInstance(run, heroInstanceId)
+	if not heroInst then
+		return { ok = false, errorCode = "HERO_NOT_FOUND" }
+	end
+
+	local list = if isExpander then heroInst.expanderSkills else heroInst.normalSkills
+	local idx = table.find(list, skillId)
+	if not idx then
+		return { ok = false, errorCode = "SKILL_NOT_EQUIPPED" }
+	end
+
+	table.remove(list, idx)
+	table.insert(run.skillBag, skillId)
+
+	-- Contract rule: removing a slot expander automatically returns overflow normal skills to skillBag
+	local returnedOverflow: { string } = {}
+	if isExpander then
+		local newMax = GameClientService.GetHeroMaxNormalSlots(heroInst)
+		while #heroInst.normalSkills > newMax do
+			local overflowId = table.remove(heroInst.normalSkills)
+			if overflowId then
+				table.insert(run.skillBag, overflowId)
+				table.insert(returnedOverflow, overflowId)
+			end
+		end
+	end
+
+	return {
+		ok = true,
+		data = {
+			returnedOverflow = returnedOverflow,
+			profile = deepCopy(_mockProfile),
+		},
+	}
+end
+
+function GameClientService.RestAtCamp(): ApiResult<{ profile: PlayerProfile }>
+	local run = _mockProfile.activeRun
+	if not run then
+		return { ok = false, errorCode = "NO_ACTIVE_RUN" }
+	end
+
+	for _, hero in ipairs(run.team) do
+		local maxHp = GameClientService.GetHeroMaxHp(hero)
+		local healAmt = math.round(maxHp * 0.35)
+		hero.currentHp = math.min(maxHp, hero.currentHp + healAmt)
+	end
+
+	markCurrentNodeCleared(run)
+	return {
+		ok = true,
+		data = { profile = deepCopy(_mockProfile) },
+	}
+end
+
+function GameClientService.ResolveMockNonCombatNode(grantType: "skill" | "gold"): ApiResult<{ profile: PlayerProfile }>
+	local run = _mockProfile.activeRun
+	if not run then
+		return { ok = false, errorCode = "NO_ACTIVE_RUN" }
+	end
+
+	if grantType == "skill" then
+		_devSkillCursor = (_devSkillCursor % #SkillData.All) + 1
+		local skill = SkillData.All[_devSkillCursor]
+		if skill then
+			table.insert(run.skillBag, skill.id)
+		end
+	elseif grantType == "gold" then
+		run.runGold += 8
+	end
+
+	markCurrentNodeCleared(run)
+	return {
+		ok = true,
+		data = { profile = deepCopy(_mockProfile) },
+	}
+end
+
+function GameClientService.MockCompleteBattle(
+	won: boolean,
+	placements: { CombatPlacement }
+): ApiResult<{ profile: PlayerProfile }>
+	local run = _mockProfile.activeRun
+	if not run then
+		return { ok = false, errorCode = "NO_ACTIVE_RUN" }
+	end
+
+	-- Validate placements & supply cap identically to Server Contract
+	if #placements == 0 then
+		return { ok = false, errorCode = "NO_UNITS_DEPLOYED" }
+	end
+	local supplyUsed = 0
+	for _, p in ipairs(placements) do
+		if p.col < 0 or p.col > 4 or p.row < 0 or p.row > 4 then
+			return { ok = false, errorCode = "INVALID_PLACEMENT" }
+		end
+		local inst = findHeroInstance(run, p.instanceId)
+		if not inst then
+			return { ok = false, errorCode = "HERO_NOT_FOUND" }
+		end
+		supplyUsed += GameClientService.GetHeroSupplyCost(inst)
+	end
+	if supplyUsed > run.supplyCap then
+		return { ok = false, errorCode = "SUPPLY_EXCEEDED" }
+	end
+
+	if not won then
+		run.phase = "battle_prep"
+		return {
+			ok = true,
+			data = { profile = deepCopy(_mockProfile) },
+		}
+	end
+
+	local stageDef = StageData.getStage(run.stageNumber)
+	run.runGold += stageDef.rewardGold
+
+	-- Award EXP to deployed heroes & apply small mock battle chip damage so Camp/HP bar are visible
+	for _, p in ipairs(placements) do
+		local inst = findHeroInstance(run, p.instanceId)
+		if inst then
+			inst.exp += stageDef.rewardExp
+			local expNeeded = inst.level * 40
+			while inst.exp >= expNeeded and inst.level < EconomyConfig.MaxHeroLevel do
+				inst.exp -= expNeeded
+				inst.level += 1
+				expNeeded = inst.level * 40
+			end
+			local maxHp = GameClientService.GetHeroMaxHp(inst)
+			inst.currentHp = math.max(math.round(maxHp * 0.25), inst.currentHp - math.round(maxHp * 0.12))
+		end
+	end
+
+	markCurrentNodeCleared(run)
+	return {
+		ok = true,
+		data = { profile = deepCopy(_mockProfile) },
+	}
+end
+
+-- =========================================================================
+-- Studio-Only Dev Helpers (DevDebugBar)
+-- =========================================================================
+
 function GameClientService.DevAddPermanentGold(amount: number): ApiResult<{ profile: PlayerProfile }>
 	if not RunService:IsStudio() then
 		return { ok = false, errorCode = "DEV_ONLY" }
@@ -301,6 +635,42 @@ function GameClientService.DevResetProfile(): ApiResult<{ profile: PlayerProfile
 		return { ok = false, errorCode = "DEV_ONLY" }
 	end
 	_mockProfile = createFreshProfile()
+	return { ok = true, data = { profile = deepCopy(_mockProfile) } }
+end
+
+function GameClientService.DevAddRandomSkillToBag(): ApiResult<{ profile: PlayerProfile }>
+	if not RunService:IsStudio() or not _mockProfile.activeRun then
+		return { ok = false, errorCode = "DEV_ONLY" }
+	end
+	-- Prioritize key test skills first: Heavy Pouch (expander), Featherweight (supply 1), Overburdened (expander), Relentless Bite (warrior-only)
+	local priority = { "heavy_pouch", "featherweight", "overburdened", "relentless_bite", "shoulder_to_shoulder", "small_fang", "first_aid" }
+	_devSkillCursor = (_devSkillCursor % #priority) + 1
+	table.insert(_mockProfile.activeRun.skillBag, priority[_devSkillCursor])
+	return { ok = true, data = { profile = deepCopy(_mockProfile) } }
+end
+
+function GameClientService.DevAddHeroToTeam(): ApiResult<{ profile: PlayerProfile }>
+	if not RunService:IsStudio() or not _mockProfile.activeRun then
+		return { ok = false, errorCode = "DEV_ONLY" }
+	end
+	local run = _mockProfile.activeRun
+	if #run.team >= EconomyConfig.MaxTeamSize then
+		return { ok = false, errorCode = "TEAM_FULL" }
+	end
+	local pool = { "human_mage", "human_gunner", "human_lancer", "human_giant", "human_warrior" }
+	local nextHeroId = pool[(#run.team % #pool) + 1]
+	local def = HeroData.ById[nextHeroId]
+	if def then
+		table.insert(run.team, {
+			instanceId = HttpService:GenerateGUID(false),
+			heroId = def.id,
+			level = 1,
+			exp = 0,
+			currentHp = def.baseStats.maxHp,
+			normalSkills = {},
+			expanderSkills = {},
+		})
+	end
 	return { ok = true, data = { profile = deepCopy(_mockProfile) } }
 end
 

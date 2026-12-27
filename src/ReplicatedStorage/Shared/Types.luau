@@ -165,6 +165,57 @@ export type ActiveRunSnapshot = {
 	pendingBattle: PendingBattleState?,
 }
 
+export type MapNodeKind = "fight" | "shop" | "event" | "camp" | "boss"
+export type MapNodeStatus = "locked" | "open" | "cleared" | "current"
+
+export type MapNodeDef = {
+	id: string,
+	stage: number,
+	lane: number, -- 0 = center, -1 = top, 1 = bottom
+	kind: MapNodeKind,
+	pos: Vector2, -- pixel coords inside 960x224 m01_map_bg
+	nextIds: { string },
+}
+
+export type MapGraph = {
+	mapIndex: number,
+	seed: number,
+	nodesById: { [string]: MapNodeDef },
+	nodesByStage: { { MapNodeDef } },
+	allNodes: { MapNodeDef },
+}
+
+export type EnemyDef = {
+	id: string,
+	nameKey: string,
+	descKey: string,
+	spriteId: string,
+	isBoss: boolean,
+	gridSpan: number, -- 1 for normal 1x1, 2 for boss 2x2
+	maxHp: number,
+	atk: number,
+	range: number,
+}
+
+export type StageEnemySpawn = {
+	enemyId: string,
+	col: number, -- 6..10
+	row: number, -- 0..4
+}
+
+export type StageDef = {
+	stage: number,
+	mapIndex: number,
+	sceneKey: "m01a_forest" | "m01b_town" | "m01c_drought",
+	zoneNameKey: string,
+	isBossStage: boolean,
+	bossGroundKey: string?,
+	enemies: { StageEnemySpawn },
+	bonusExpTiles: { { col: number, row: number } },
+	rewardGold: number,
+	rewardExp: number,
+}
+
 export type PlayerSettings = {
 	bgmVolume: number,
 	sfxVolume: number,
@@ -197,9 +248,9 @@ export type ApiResult<T> = {
 	errorCode: string?,
 }
 
-export type ScreenName = "Boot" | "MainMenu" | "HeroBrowser" | "RunEntryStub"
+export type ScreenName = "Boot" | "MainMenu" | "HeroBrowser" | "RouteMap" | "WalkTransition" | "BattlePrep"
 export type HeroBrowserMode = "roster" | "starter_select"
-export type ModalName = "Settings" | "CurrencyShop" | "Confirm" | "HeroDetail"
+export type ModalName = "Settings" | "CurrencyShop" | "Confirm" | "HeroDetail" | "TeamSkill" | "RunNode"
 
 export type ConfirmModalProps = {
 	title: string,
