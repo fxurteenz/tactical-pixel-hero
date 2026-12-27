@@ -705,6 +705,13 @@ function BattleStageView.MountBattlePrepStage(
 						cell.stroke.Color = Theme.Colors.Danger
 						cell.stroke.Transparency = 0.65
 					end
+				else
+					cell.button.BackgroundColor3 = Theme.Colors.BackdropDark
+					cell.button.BackgroundTransparency = 0.78
+					if cell.stroke then
+						cell.stroke.Color = Theme.Colors.BorderDark
+						cell.stroke.Transparency = 0.65
+					end
 				end
 			end
 		end

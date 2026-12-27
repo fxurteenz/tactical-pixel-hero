@@ -81,8 +81,7 @@ local function HeroDetailModal(scope: Scope, params: HeroDetailModalParams, clos
 	local hero = params.Hero
 	local mode = params.Mode
 
-	local spriteSpec = AssetRegistry.getSpriteSpec(hero.spriteId)
-	local bodySize = if spriteSpec then spriteSpec.bodySize or spriteSpec.frameSize else Vector2.new(32, 32)
+	local bodySize = AssetRegistry.getBodySize(hero.spriteId)
 	-- Extra room around the body so most of the attack animation stays in view
 	local previewFitArea = Vector2.new(bodySize.X * 1.6, bodySize.Y * 1.25)
 
@@ -427,7 +426,7 @@ local function HeroDetailModal(scope: Scope, params: HeroDetailModalParams, clos
 												PaddingTop = UDim.new(0, 2),
 												PaddingBottom = UDim.new(0, 2),
 												PaddingLeft = UDim.new(0, 2),
-												PaddingRight = UDim.new(0, 4),
+												PaddingRight = UDim.new(0, 10), -- keeps content clear of the scroll bar
 											},
 											scope:New "UIListLayout" {
 												FillDirection = Enum.FillDirection.Vertical,

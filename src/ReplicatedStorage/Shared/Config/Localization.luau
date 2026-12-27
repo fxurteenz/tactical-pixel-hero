@@ -61,7 +61,7 @@ local STRINGS: { [Language]: { [string]: string } } = {
 		hero_anim_idle = "Idle",
 		hero_anim_walk = "เดิน",
 		hero_anim_attack = "โจมตี",
-		hero_anim_flip = "กลับด้าน",
+		hero_anim_flip = "พลิก",
 
 		-- Races
 		race_human = "มนุษย์",

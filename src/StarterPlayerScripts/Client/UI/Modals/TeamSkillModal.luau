@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Fusion = require(ReplicatedStorage.Packages.Fusion)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Theme = require(ReplicatedStorage.Shared.Config.Theme)
+local AssetRegistry = require(ReplicatedStorage.Shared.Config.AssetRegistry)
 local Localization = require(ReplicatedStorage.Shared.Config.Localization)
 local HeroData = require(ReplicatedStorage.Shared.Data.HeroData)
 local SkillData = require(ReplicatedStorage.Shared.Data.SkillData)
@@ -167,6 +168,7 @@ local function TeamSkillModal(scope: Scope, params: TeamSkillModalParams, closeS
 							Anim = "Idle",
 							Facing = "right",
 							PixelScale = 1.2,
+							FitArea = if heroDef then AssetRegistry.getBodySize(heroDef.spriteId) else nil,
 						}),
 					},
 				},
