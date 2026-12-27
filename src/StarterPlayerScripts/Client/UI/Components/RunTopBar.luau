@@ -72,6 +72,10 @@ local function RunTopBar(scope: Scope, props: RunTopBarProps): Frame
 		return run ~= nil and #run.skillBag > 0
 	end)
 
+	-- The right group has a fixed width; the stage name takes what is left
+	local supplyWidth = if props.SupplyUsed ~= nil then 118 else 96
+	local rightWidth = 88 + supplyWidth + 118 + 44 + 3 * 8
+
 	return scope:New "Frame" {
 		Name = "RunTopBar",
 		Size = UDim2.new(1, 0, 0, Theme.Layout.TopBarHeight + Theme.Layout.SafeMarginY * 2),
@@ -87,9 +91,10 @@ local function RunTopBar(scope: Scope, props: RunTopBarProps): Frame
 			-- Left group: Back + Stage/Zone Pill
 			scope:New "Frame" {
 				Name = "LeftGroup",
-				Size = UDim2.new(0.48, 0, 1, 0),
+				Size = UDim2.new(1, -(rightWidth + 8), 1, 0),
 				BackgroundTransparency = 1,
 				[Fusion.Children] = {
+					scope:New "UISizeConstraint" { MaxSize = Vector2.new(620, math.huge) },
 					scope:New "UIListLayout" {
 						FillDirection = Enum.FillDirection.Horizontal,
 						VerticalAlignment = Enum.VerticalAlignment.Center,
@@ -134,7 +139,7 @@ local function RunTopBar(scope: Scope, props: RunTopBarProps): Frame
 				Name = "RightGroup",
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.fromScale(1, 0.5),
-				Size = UDim2.new(0.52, 0, 1, 0),
+				Size = UDim2.new(0, rightWidth, 1, 0),
 				BackgroundTransparency = 1,
 				[Fusion.Children] = {
 					scope:New "UIListLayout" {
@@ -165,7 +170,7 @@ local function RunTopBar(scope: Scope, props: RunTopBarProps): Frame
 					}),
 					PixelPanel(scope, {
 						Name = "SupplyPill",
-						Size = UDim2.fromOffset(if props.SupplyUsed ~= nil then 118 else 96, 44),
+						Size = UDim2.fromOffset(supplyWidth, 44),
 						BackgroundColor3 = Theme.Colors.PanelBg,
 						BorderColor3 = scope:Computed(function(use)
 							return if use(isSupplyOver) then Theme.Colors.Danger else Theme.Colors.AccentCyan

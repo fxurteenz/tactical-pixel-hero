@@ -73,6 +73,7 @@ tactical hero/
     │       │   └── ObjectPool.luau         # พูลรีไซเคิล VFX / หยดเลือด / ตัวเลขดาเมจ (M2+)
     │       └── UI/
     │           ├── AppState.luau           # ศูนย์รวม Fusion Values ฝั่ง Client
+    │           ├── ShortScreen.luau        # สถานะจอเตี้ย (มือถือแนวนอน) ใช้ปรับผังหน้าจอ
     │           ├── Components/
     │           │   ├── PixelPanel.luau
     │           │   ├── PixelButton.luau

@@ -170,16 +170,40 @@ function BattleStageView.MountWalkScene(
 
 	-- Mount marching Team Sprites in center (feet y = 115..145 per docs/README.md)
 	local sprites: { { holder: Frame, player: SpritePlayerInstance, imgPos: Vector2 } } = {}
+	-- Two columns by three rows; larger bodies walk in the back row so they don't hide the others
 	local count = math.min(#team, 6)
+	local marchers = table.move(team, 1, count, 1, {})
+	local function getBodyHeight(inst: RunHeroInstance): number
+		local def = HeroData.ById[inst.heroId]
+		return if def then AssetRegistry.getBodySize(def.spriteId).Y else 0
+	end
+	local marchOrder: { [RunHeroInstance]: number } = {}
+	for i, inst in ipairs(marchers) do
+		marchOrder[inst] = i
+	end
+	table.sort(marchers, function(a, b)
+		local aHeight, bHeight = getBodyHeight(a), getBodyHeight(b)
+		if aHeight ~= bHeight then
+			return aHeight > bHeight
+		end
+		return marchOrder[a] < marchOrder[b]
+	end)
+	local function getMarchX(i: number): number
+		return -((i - 1) % 2) * 46 - math.floor((i - 1) / 2) * 18
+	end
+	local minX = 0
 	for i = 1, count do
-		local heroInst = team[i]
+		minX = math.min(minX, getMarchX(i))
+	end
+
+	for i = 1, count do
+		local heroInst = marchers[i]
 		local heroDef = HeroData.ById[heroInst.heroId]
 		local spec = if heroDef then AssetRegistry.getSpriteSpec(heroDef.spriteId) else nil
 		if spec then
-			local rowOffset = (i - 1) % 3
-			local colOffset = math.floor((i - 1) / 3)
+			local rowOffset = math.floor((i - 1) / 2)
 			local footY = 120 + rowOffset * 11 -- 120, 131, 142 (strictly inside 115..145)
-			local footX = 248 - colOffset * 34 - rowOffset * 10
+			local footX = Theme.Stage.FullSize.X / 2 + getMarchX(i) - minX / 2
 
 			local holder = Instance.new("Frame")
 			holder.Name = "WalkHero_" .. tostring(i)
@@ -484,15 +508,21 @@ function BattleStageView.MountBattlePrepStage(
 			hpTrack.Name = "HpBar"
 			hpTrack.AnchorPoint = Vector2.new(0.5, 1)
 			hpTrack.Position = UDim2.new(0.5, 0, 0, -2)
-			hpTrack.Size = UDim2.new(0.85, 0, 0, 4)
+			hpTrack.Size = UDim2.new(0.85, 0, 0, if enemyDef.isBoss then 7 else 4)
 			hpTrack.BackgroundColor3 = Theme.Colors.BorderDark
 			hpTrack.BorderSizePixel = 0
 			hpTrack.ZIndex = 8
 			hpTrack.Parent = player:GetBody()
 
+			-- Dark outline keeps the bar readable on the orange enemy tiles
+			local hpStroke = Instance.new("UIStroke")
+			hpStroke.Thickness = 1
+			hpStroke.Color = Theme.Colors.BorderDark
+			hpStroke.Parent = hpTrack
+
 			local hpFill = Instance.new("Frame")
 			hpFill.Size = UDim2.fromScale(1, 1)
-			hpFill.BackgroundColor3 = if enemyDef.isBoss then Theme.Colors.AccentOrange else Theme.Colors.Danger
+			hpFill.BackgroundColor3 = Theme.Colors.Danger
 			hpFill.BorderSizePixel = 0
 			hpFill.Parent = hpTrack
 
