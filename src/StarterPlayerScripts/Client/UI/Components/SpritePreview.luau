@@ -21,11 +21,19 @@ export type SpritePreviewProps = {
 	Anim: Fusion.UsedAs<AnimName>?,
 	Facing: Fusion.UsedAs<Facing>?,
 	PixelScale: Fusion.UsedAs<number>?,
+	-- Art pixels that must stay visible. PixelScale becomes the maximum and shrinks until this area fits the
+	-- container, which then clips anything outside it (weapon swings, effects).
+	FitArea: Vector2?,
 	Size: Fusion.UsedAs<UDim2>?,
 	Position: Fusion.UsedAs<UDim2>?,
 	AnchorPoint: Fusion.UsedAs<Vector2>?,
 	ZIndex: number?,
 }
+
+local FIT_STEP = 0.25
+local FIT_MIN_SCALE = 0.5
+local FIT_HEIGHT = 0.9 -- SpritePlayer puts the feet at 92% of the container height
+local FIT_RESIZE_TOLERANCE = 0.05 -- ignore the small UIScale changes from hover and press animations
 
 local function SpritePreview(scope: Scope, props: SpritePreviewProps): Frame
 	local container = scope:New "Frame" {
@@ -35,10 +43,22 @@ local function SpritePreview(scope: Scope, props: SpritePreviewProps): Frame
 		AnchorPoint = props.AnchorPoint or Vector2.new(0, 0),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
+		ClipsDescendants = props.FitArea ~= nil,
 		ZIndex = props.ZIndex or 2,
 	} :: Frame
 
 	local currentPlayer: SpritePlayerInstance? = nil
+	local fittedSize = Vector2.zero
+
+	local function resolveScale(): number
+		local maxScale = if props.PixelScale ~= nil then Fusion.peek(props.PixelScale) else 3
+		local area = props.FitArea
+		if not area or fittedSize.X <= 0 or fittedSize.Y <= 0 then
+			return maxScale
+		end
+		local fit = math.min(maxScale, fittedSize.X / area.X, fittedSize.Y * FIT_HEIGHT / area.Y)
+		return math.max(FIT_MIN_SCALE, math.floor(fit / FIT_STEP) * FIT_STEP)
+	end
 
 	local function destroyCurrent()
 		if currentPlayer then
@@ -56,11 +76,10 @@ local function SpritePreview(scope: Scope, props: SpritePreviewProps): Frame
 		end
 
 		local player = SpritePlayer.new(container, spec)
-		local scale = if props.PixelScale ~= nil then Fusion.peek(props.PixelScale) else 3
 		local facing = if props.Facing ~= nil then Fusion.peek(props.Facing) else spec.defaultFacing
 		local anim = if props.Anim ~= nil then Fusion.peek(props.Anim) else "Idle"
 
-		player:SetScale(scale)
+		player:SetScale(resolveScale())
 		player:SetFacing(facing)
 		player:Play(anim, function()
 			-- Return one-shot previews (Attack / Ultimate) smoothly back to Idle
@@ -103,9 +122,25 @@ local function SpritePreview(scope: Scope, props: SpritePreviewProps): Frame
 	if props.PixelScale ~= nil and type(props.PixelScale) == "table" then
 		scope:Observer(props.PixelScale :: any):onChange(function()
 			if currentPlayer then
-				currentPlayer:SetScale(Fusion.peek(props.PixelScale) :: number)
+				currentPlayer:SetScale(resolveScale())
 			end
 		end)
+	end
+
+	if props.FitArea then
+		local function refit()
+			local size = container.AbsoluteSize
+			local tolerance = fittedSize * FIT_RESIZE_TOLERANCE
+			if math.abs(size.X - fittedSize.X) <= tolerance.X and math.abs(size.Y - fittedSize.Y) <= tolerance.Y then
+				return
+			end
+			fittedSize = size
+			if currentPlayer then
+				currentPlayer:SetScale(resolveScale())
+			end
+		end
+		table.insert(scope, container:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit))
+		refit()
 	end
 
 	table.insert(scope, destroyCurrent)

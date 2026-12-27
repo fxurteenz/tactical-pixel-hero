@@ -35,6 +35,9 @@ export type HeroBrowserParams = {
 	OnOpenHeroDetail: (hero: HeroDef) -> (),
 }
 
+-- Room for the largest hero (tank), shared by all cards so the size difference between heroes stays visible
+local CARD_FIT_AREA = Vector2.new(50, 42)
+
 local function resolveHeroName(lang: Types.Language, hero: HeroDef): string
 	if hero.nameKey == "hero_placeholder_name" then
 		return Localization.format(lang, hero.nameKey, {
@@ -260,9 +263,7 @@ local function HeroBrowserScreen(scope: Scope, params: HeroBrowserParams): Frame
 							Anim = "Idle",
 							Facing = "right",
 							PixelScale = 3.0,
-							AnchorPoint = Vector2.new(0.5, 0.5),
-							Position = UDim2.fromScale(0.5, 0.54),
-							Size = UDim2.fromOffset(112, 112),
+							FitArea = CARD_FIT_AREA,
 						}),
 					},
 				},
