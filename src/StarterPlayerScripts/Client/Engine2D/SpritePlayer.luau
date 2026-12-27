@@ -340,7 +340,7 @@ function SpritePlayer:SetSpeedMultiplier(mult: number)
 end
 
 function SpritePlayer:SetScale(pixelScale: number)
-	self._scale = math.max(0.5, pixelScale)
+	self._scale = math.max(0.25, pixelScale)
 	if self._root then
 		local fs = self._spec.frameSize
 		self._root.Size = UDim2.fromOffset(
