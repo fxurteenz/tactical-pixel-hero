@@ -199,7 +199,7 @@ export type ApiResult<T> = {
 
 export type ScreenName = "Boot" | "MainMenu" | "HeroBrowser" | "RunEntryStub"
 export type HeroBrowserMode = "roster" | "starter_select"
-export type ModalName = "Settings" | "CurrencyShop" | "Confirm"
+export type ModalName = "Settings" | "CurrencyShop" | "Confirm" | "HeroDetail"
 
 export type ConfirmModalProps = {
 	title: string,

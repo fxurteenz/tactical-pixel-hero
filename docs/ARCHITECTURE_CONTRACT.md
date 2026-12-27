@@ -80,7 +80,8 @@ tactical hero/
     │           ├── Modals/
     │           │   ├── SettingsModal.luau
     │           │   ├── CurrencyShopModal.luau
-    │           │   └── ConfirmModal.luau
+    │           │   ├── ConfirmModal.luau
+    │           │   └── HeroDetailModal.luau    # รายละเอียดฮีโร่ลอยขึ้นเมื่อแตะการ์ด
     │           └── Screens/
     │               ├── BootScreen.luau
     │               ├── MainMenuScreen.luau

@@ -22,6 +22,7 @@ local DevDebugBar = require(Client.UI.Components.DevDebugBar)
 local SettingsModal = require(Client.UI.Modals.SettingsModal)
 local CurrencyShopModal = require(Client.UI.Modals.CurrencyShopModal)
 local ConfirmModal = require(Client.UI.Modals.ConfirmModal)
+local HeroDetailModal = require(Client.UI.Modals.HeroDetailModal)
 
 local BootScreen = require(Client.UI.Screens.BootScreen)
 local MainMenuScreen = require(Client.UI.Screens.MainMenuScreen)
@@ -71,6 +72,10 @@ end)
 
 screenManager:RegisterModal("Confirm", function(modalScope, params: Types.ConfirmModalProps, closeSelf)
 	return ConfirmModal(modalScope, params, closeSelf)
+end)
+
+screenManager:RegisterModal("HeroDetail", function(modalScope, params: HeroDetailModal.HeroDetailModalParams, closeSelf)
+	return HeroDetailModal(modalScope, params, closeSelf)
 end)
 
 -- Helper navigation callbacks shared across screens
@@ -154,27 +159,36 @@ screenManager:RegisterScreen("HeroBrowser", function(screenScope, params: { Mode
 			goToMainMenu(true)
 		end,
 		OnOpenShop = openCurrencyShop,
-		OnRequestUnlock = function(hero: Types.HeroDef, displayName: string)
-			local lang = Fusion.peek(appState.Language)
-			screenManager:OpenModal("Confirm", {
-				title = Localization.t(lang, "confirm_buy_hero_title"),
-				message = Localization.format(lang, "confirm_buy_hero_msg", {
-					cost = hero.unlockCost,
-					name = displayName,
-				}),
-				confirmText = Localization.format(lang, "confirm_buy_hero_ok", { cost = hero.unlockCost }),
-				cancelText = Localization.t(lang, "modal_cancel"),
-				isDanger = false,
-				onConfirm = function()
-					appState:PurchaseHero(hero.id)
+		OnOpenHeroDetail = function(hero: Types.HeroDef)
+			screenManager:OpenModal("HeroDetail", {
+				AppState = appState,
+				Hero = hero,
+				Mode = mode,
+				OnRequestUnlock = function(targetHero: Types.HeroDef, displayName: string)
+					local lang = Fusion.peek(appState.Language)
+					screenManager:OpenModal("Confirm", {
+						title = Localization.t(lang, "confirm_buy_hero_title"),
+						message = Localization.format(lang, "confirm_buy_hero_msg", {
+							cost = targetHero.unlockCost,
+							name = displayName,
+						}),
+						confirmText = Localization.format(lang, "confirm_buy_hero_ok", {
+							cost = targetHero.unlockCost,
+						}),
+						cancelText = Localization.t(lang, "modal_cancel"),
+						isDanger = false,
+						onConfirm = function()
+							appState:PurchaseHero(targetHero.id)
+						end,
+					})
+				end,
+				OnStartRunWithHero = function(heroId: string)
+					local ok = appState:StartNewRun(heroId)
+					if ok then
+						screenManager:GoTo("RunEntryStub", nil, true)
+					end
 				end,
 			})
-		end,
-		OnStartRunWithHero = function(heroId: string)
-			local ok = appState:StartNewRun(heroId)
-			if ok then
-				screenManager:GoTo("RunEntryStub", nil, true)
-			end
 		end,
 	})
 end)
