@@ -114,7 +114,7 @@ function StageScaler:OnScaleChanged(callback: (scale: number) -> ()): () -> ()
 	end
 end
 
--- Returns top-left UDim2 of battle grid cell (col 0..10, row 0..4) inside StageRoot
+-- Returns top-left UDim2 of battle grid cell (col 0..14, row 0..6) inside StageRoot
 function StageScaler:GridCellToPosition(col: number, row: number): UDim2
 	local origin = Theme.Stage.GridOrigin
 	local cell = Theme.Stage.CellSize

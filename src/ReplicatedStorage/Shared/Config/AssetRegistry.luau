@@ -7,6 +7,7 @@ local Types = require(script.Parent.Parent.Types)
 
 type SpriteSheetSpec = Types.SpriteSheetSpec
 type AnimClipSpec = Types.AnimClipSpec
+type EffectSheetSpec = Types.EffectSheetSpec
 
 local STANDARD_HERO_ANIMS: { [Types.AnimName]: AnimClipSpec } = {
 	Idle = { row = 0, startCol = 0, frames = 4, fps = 6, loop = true },
@@ -16,6 +17,15 @@ local STANDARD_HERO_ANIMS: { [Types.AnimName]: AnimClipSpec } = {
 	Ultimate = { row = 4, startCol = 0, frames = 6, fps = 12, loop = false },
 	Hit = { row = 5, startCol = 0, frames = 1, fps = 10, loop = false },
 	Die = { row = 5, startCol = 1, frames = 3, fps = 8, loop = false },
+}
+
+-- Human sheets already use the 6-row layout, but rows 3 (Burst) and 5 (Hit/Die) are not drawn yet.
+-- Leaving those clips out makes SpritePlayer fall back to Idle instead of showing empty frames.
+local HUMAN_HERO_ANIMS: { [Types.AnimName]: AnimClipSpec } = {
+	Idle = STANDARD_HERO_ANIMS.Idle,
+	Walk = STANDARD_HERO_ANIMS.Walk,
+	Attack = STANDARD_HERO_ANIMS.Attack,
+	Ultimate = STANDARD_HERO_ANIMS.Ultimate,
 }
 
 local function makeHeroSprite(
@@ -33,6 +43,38 @@ local function makeHeroSprite(
 		wireframeColor = Color3.fromHex(colorHex),
 		wireframeLabel = label,
 		animations = STANDARD_HERO_ANIMS,
+	}
+end
+
+-- Final human art: assets/heroes/human/hero_human_{class}.png
+local function makeHumanSprite(
+	classId: Types.ClassId,
+	colorHex: string,
+	label: string,
+	frameSize: Vector2,
+	bodySize: Vector2,
+	imageId: string?
+): SpriteSheetSpec
+	return {
+		id = "hero_human_" .. classId,
+		imageId = imageId or "",
+		frameSize = frameSize,
+		bodySize = bodySize,
+		defaultFacing = "right",
+		anchor = Vector2.new(0.5, 1),
+		wireframeColor = Color3.fromHex(colorHex),
+		wireframeLabel = label,
+		animations = HUMAN_HERO_ANIMS,
+	}
+end
+
+local function makeEffect(id: string, frameSize: Vector2, frames: number, anchorPx: Vector2, imageId: string?): EffectSheetSpec
+	return {
+		id = id,
+		imageId = imageId or "",
+		frameSize = frameSize,
+		frames = frames,
+		anchorPx = anchorPx,
 	}
 end
 
@@ -89,39 +131,39 @@ local Images: { [string]: string } = {
 -- All 25 Hero Spritesheets (5 Races x 5 Classes)
 local Sprites: { [string]: SpriteSheetSpec } = {
 	-- Race 1: Human (MVP)
-	hero_human_warrior = makeHeroSprite("hero_human_warrior", "#d65a4f", "WAR"),
-	hero_human_mage = makeHeroSprite("hero_human_mage", "#6d7be8", "MAG"),
-	hero_human_gunner = makeHeroSprite("hero_human_gunner", "#e8a848", "GUN"),
-	hero_human_lancer = makeHeroSprite("hero_human_lancer", "#58c4b8", "LAN"),
-	hero_human_giant = makeHeroSprite("hero_human_giant", "#a87048", "GNT"),
+	hero_human_sword = makeHumanSprite("sword", "#d65a4f", "SWD", Vector2.new(80, 56), Vector2.new(30, 26)),
+	hero_human_gunner = makeHumanSprite("gunner", "#e8a848", "GUN", Vector2.new(80, 56), Vector2.new(28, 28)),
+	hero_human_mage = makeHumanSprite("mage", "#6d7be8", "MAG", Vector2.new(80, 56), Vector2.new(28, 28)),
+	hero_human_assassin = makeHumanSprite("assassin", "#58c4b8", "ASN", Vector2.new(80, 56), Vector2.new(28, 26)),
+	hero_human_tank = makeHumanSprite("tank", "#a87048", "TNK", Vector2.new(128, 72), Vector2.new(44, 42)),
 
 	-- Race 2 (Placeholder)
-	hero_race2_warrior = makeHeroSprite("hero_race2_warrior", "#56b86a", "R2W"),
+	hero_race2_sword = makeHeroSprite("hero_race2_sword", "#56b86a", "R2S"),
 	hero_race2_mage = makeHeroSprite("hero_race2_mage", "#4ca88c", "R2M"),
 	hero_race2_gunner = makeHeroSprite("hero_race2_gunner", "#8cc458", "R2G"),
-	hero_race2_lancer = makeHeroSprite("hero_race2_lancer", "#3c8478", "R2L"),
-	hero_race2_giant = makeHeroSprite("hero_race2_giant", "#6e8a50", "R2T"),
+	hero_race2_assassin = makeHeroSprite("hero_race2_assassin", "#3c8478", "R2A"),
+	hero_race2_tank = makeHeroSprite("hero_race2_tank", "#6e8a50", "R2T"),
 
 	-- Race 3 (Placeholder)
-	hero_race3_warrior = makeHeroSprite("hero_race3_warrior", "#c46848", "R3W"),
+	hero_race3_sword = makeHeroSprite("hero_race3_sword", "#c46848", "R3S"),
 	hero_race3_mage = makeHeroSprite("hero_race3_mage", "#d68448", "R3M"),
 	hero_race3_gunner = makeHeroSprite("hero_race3_gunner", "#e8b448", "R3G"),
-	hero_race3_lancer = makeHeroSprite("hero_race3_lancer", "#b84c40", "R3L"),
-	hero_race3_giant = makeHeroSprite("hero_race3_giant", "#8a4838", "R3T"),
+	hero_race3_assassin = makeHeroSprite("hero_race3_assassin", "#b84c40", "R3A"),
+	hero_race3_tank = makeHeroSprite("hero_race3_tank", "#8a4838", "R3T"),
 
 	-- Race 4 (Placeholder)
-	hero_race4_warrior = makeHeroSprite("hero_race4_warrior", "#8c5c98", "R4W"),
+	hero_race4_sword = makeHeroSprite("hero_race4_sword", "#8c5c98", "R4S"),
 	hero_race4_mage = makeHeroSprite("hero_race4_mage", "#a868b8", "R4M"),
 	hero_race4_gunner = makeHeroSprite("hero_race4_gunner", "#70648a", "R4G"),
-	hero_race4_lancer = makeHeroSprite("hero_race4_lancer", "#74c8d8", "R4L"),
-	hero_race4_giant = makeHeroSprite("hero_race4_giant", "#5c4c78", "R4T"),
+	hero_race4_assassin = makeHeroSprite("hero_race4_assassin", "#74c8d8", "R4A"),
+	hero_race4_tank = makeHeroSprite("hero_race4_tank", "#5c4c78", "R4T"),
 
 	-- Race 5 (Placeholder)
-	hero_race5_warrior = makeHeroSprite("hero_race5_warrior", "#ecc048", "R5W"),
+	hero_race5_sword = makeHeroSprite("hero_race5_sword", "#ecc048", "R5S"),
 	hero_race5_mage = makeHeroSprite("hero_race5_mage", "#dcc8ac", "R5M"),
 	hero_race5_gunner = makeHeroSprite("hero_race5_gunner", "#a87028", "R5G"),
-	hero_race5_lancer = makeHeroSprite("hero_race5_lancer", "#9c3440", "R5L"),
-	hero_race5_giant = makeHeroSprite("hero_race5_giant", "#36446e", "R5T"),
+	hero_race5_assassin = makeHeroSprite("hero_race5_assassin", "#9c3440", "R5A"),
+	hero_race5_tank = makeHeroSprite("hero_race5_tank", "#36446e", "R5T"),
 
 	-- Map 1 Monsters (32x32) & Bosses (48x48)
 	mob_m01_gecko = makeEnemySprite("mob_m01_gecko", "#78a858", "GCK", Vector2.new(32, 32)),
@@ -134,9 +176,24 @@ local Sprites: { [string]: SpriteSheetSpec } = {
 	boss_m01_buffalo = makeEnemySprite("boss_m01_buffalo", "#663858", "B15", Vector2.new(48, 48)),
 }
 
+-- Attack and ultimate effects (assets/heroes/human/fx_human_*.png); attach points are in docs/HEROES_HUMAN.md
+local Effects: { [string]: EffectSheetSpec } = {
+	fx_human_gunner_bullet = makeEffect("fx_human_gunner_bullet", Vector2.new(16, 8), 1, Vector2.new(8, 4)),
+	fx_human_gunner_ult_beam = makeEffect("fx_human_gunner_ult_beam", Vector2.new(132, 56), 6, Vector2.new(0, 28)),
+	fx_human_gunner_ult_hawk = makeEffect("fx_human_gunner_ult_hawk", Vector2.new(112, 112), 4, Vector2.new(108, 58)),
+	fx_human_gunner_ult_hit = makeEffect("fx_human_gunner_ult_hit", Vector2.new(128, 160), 7, Vector2.new(64, 104)),
+	fx_human_mage_orb = makeEffect("fx_human_mage_orb", Vector2.new(16, 16), 1, Vector2.new(8, 8)),
+	fx_human_mage_ult_skyfall = makeEffect("fx_human_mage_ult_skyfall", Vector2.new(144, 176), 7, Vector2.new(72, 140)),
+	fx_human_sword_ult_greatsword = makeEffect("fx_human_sword_ult_greatsword", Vector2.new(128, 192), 8, Vector2.new(64, 152)),
+	fx_human_assassin_ult_shadows = makeEffect("fx_human_assassin_ult_shadows", Vector2.new(144, 144), 7, Vector2.new(72, 112)),
+	fx_human_tank_ult_greathammer = makeEffect("fx_human_tank_ult_greathammer", Vector2.new(144, 176), 7, Vector2.new(72, 128)),
+	fx_human_tank_ult_quake = makeEffect("fx_human_tank_ult_quake", Vector2.new(48, 88), 6, Vector2.new(24, 76)),
+}
+
 local AssetRegistry = {
 	Images = Images,
 	Sprites = Sprites,
+	Effects = Effects,
 }
 
 function AssetRegistry.getImageId(key: string): string
@@ -147,6 +204,10 @@ function AssetRegistry.getSpriteSpec(spriteId: string): SpriteSheetSpec?
 	return Sprites[spriteId]
 end
 
+function AssetRegistry.getEffectSpec(effectId: string): EffectSheetSpec?
+	return Effects[effectId]
+end
+
 function AssetRegistry.getPreloadIds(): { string }
 	local ids: { string } = {}
 	for _, id in pairs(Images) do
@@ -155,6 +216,11 @@ function AssetRegistry.getPreloadIds(): { string }
 		end
 	end
 	for _, spec in pairs(Sprites) do
+		if spec.imageId ~= "" then
+			table.insert(ids, spec.imageId)
+		end
+	end
+	for _, spec in pairs(Effects) do
 		if spec.imageId ~= "" then
 			table.insert(ids, spec.imageId)
 		end

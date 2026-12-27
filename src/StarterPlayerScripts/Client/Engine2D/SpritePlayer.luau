@@ -21,6 +21,7 @@ export type SpritePlayerInstance = {
 	GetFacing: (self: SpritePlayerInstance) -> Facing,
 	GetAnim: (self: SpritePlayerInstance) -> AnimName,
 	GetRoot: (self: SpritePlayerInstance) -> GuiObject,
+	GetBody: (self: SpritePlayerInstance) -> GuiObject,
 	Destroy: (self: SpritePlayerInstance) -> (),
 }
 
@@ -51,6 +52,19 @@ function SpritePlayer.new(parent: GuiObject, spec: SpriteSheetSpec): SpritePlaye
 	root.Parent = parent
 	self._root = root
 
+	-- Body box: the drawn character without the empty room kept for weapon swings and effects
+	local bodySize = spec.bodySize or spec.frameSize
+	local body = Instance.new("Frame")
+	body.Name = "Body"
+	body.AnchorPoint = Vector2.new(0.5, 1)
+	body.Position = UDim2.fromScale(0.5, 1)
+	body.Size = UDim2.fromScale(bodySize.X / spec.frameSize.X, bodySize.Y / spec.frameSize.Y)
+	body.BackgroundTransparency = 1
+	body.BorderSizePixel = 0
+	body.ZIndex = 2
+	body.Parent = root
+	self._body = body
+
 	if not self._isWireframe then
 		local img = Instance.new("ImageLabel")
 		img.Name = "SheetImage"
@@ -62,7 +76,7 @@ function SpritePlayer.new(parent: GuiObject, spec: SpriteSheetSpec): SpritePlaye
 		img.Parent = root
 		self._image = img
 	else
-		self:_buildWireframeVisual(root, spec)
+		self:_buildWireframeVisual(body, spec)
 	end
 
 	self:SetScale(self._scale)
@@ -346,6 +360,10 @@ end
 
 function SpritePlayer:GetRoot(): GuiObject
 	return self._root
+end
+
+function SpritePlayer:GetBody(): GuiObject
+	return self._body
 end
 
 function SpritePlayer:Destroy()

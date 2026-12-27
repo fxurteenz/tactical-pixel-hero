@@ -2,7 +2,7 @@
 -- Imperative 2D Stage Renderer mounted inside StageScaler.StageRoot (480x224 scaled by min(W/288, H/200)).
 -- Implements exact coordinates & layering from docs/README.md and Map01Assets.luau:
 --   - Walk scene: WalkGround (240x224 tile) -> EdgeTop (480x88 @ y=0) -> Y-Sorted Team (y=115..145) -> EdgeBottom (480x76 @ y=148)
---   - Battle scene: Ground (480x224) -> EdgeBack -> Grid 11x5 (24x24 @ 108,50) -> Y-Sorted Units -> EdgeFront.
+--   - Battle scene: Ground (480x224) -> EdgeBack -> Grid 15x7 (18x18 @ 105,46) -> Y-Sorted Units -> EdgeFront.
 -- Automatically switches between uploaded Pixel Art (AssetRegistry) and MoodBoard Wireframe Fallback.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -247,7 +247,7 @@ function BattleStageView.MountWalkScene(
 end
 
 -- =========================================================================
--- 2. Battle Prep 11x5 Stage Renderer (480x224, Grid 24x24 @ 108, 50)
+-- 2. Battle Prep 15x7 Stage Renderer (480x224, Grid 18x18 @ 105, 46)
 -- =========================================================================
 
 function BattleStageView.MountBattlePrepStage(
@@ -345,7 +345,7 @@ function BattleStageView.MountBattlePrepStage(
 		ef.Parent = container
 	end
 
-	-- 3. Grid Layer (11x5 @ 108, 50, cell 24x24, ZIndex 30)
+	-- 3. Grid Layer (15x7 @ 105, 46, cell 18x18, ZIndex 30)
 	local gridCellsImageId = AssetRegistry.getImageId("ui_grid_cells")
 	local bonusSet: { [string]: boolean } = {}
 	for _, tile in ipairs(stageDef.bonusExpTiles) do
@@ -399,7 +399,7 @@ function BattleStageView.MountBattlePrepStage(
 					btn.BackgroundColor3 = palette.enemySide
 					btn.BackgroundTransparency = 0.55
 				else
-					-- Center neutral divider column (c = 5)
+					-- Center neutral divider column (c = 7)
 					btn.BackgroundColor3 = Theme.Colors.BackdropDark
 					btn.BackgroundTransparency = 0.78
 				end
@@ -454,6 +454,7 @@ function BattleStageView.MountBattlePrepStage(
 	type UnitVisual = {
 		holder: Frame,
 		player: SpritePlayerInstance,
+		hitButton: TextButton,
 		col: number,
 		row: number,
 		span: number,
@@ -486,7 +487,7 @@ function BattleStageView.MountBattlePrepStage(
 			hpTrack.BackgroundColor3 = Theme.Colors.BorderDark
 			hpTrack.BorderSizePixel = 0
 			hpTrack.ZIndex = 8
-			hpTrack.Parent = player:GetRoot()
+			hpTrack.Parent = player:GetBody()
 
 			local hpFill = Instance.new("Frame")
 			hpFill.Size = UDim2.fromScale(1, 1)
@@ -494,14 +495,14 @@ function BattleStageView.MountBattlePrepStage(
 			hpFill.BorderSizePixel = 0
 			hpFill.Parent = hpTrack
 
-			-- Tap-to-inspect overlay button
+			-- Tap-to-inspect button, exactly the enemy's own cell(s) so neighbors stay tappable
 			local hitBtn = Instance.new("TextButton")
 			hitBtn.Name = "InspectBtn"
-			hitBtn.Size = UDim2.fromScale(1, 1)
+			hitBtn.AnchorPoint = Vector2.new(0.5, 1)
 			hitBtn.BackgroundTransparency = 1
 			hitBtn.Text = ""
 			hitBtn.ZIndex = 10
-			hitBtn.Parent = player:GetRoot()
+			hitBtn.Parent = holder
 			hitBtn.Activated:Connect(function()
 				callbacks.OnEnemyTap(enemyDef)
 			end)
@@ -509,6 +510,7 @@ function BattleStageView.MountBattlePrepStage(
 			table.insert(enemyVisuals, {
 				holder = holder,
 				player = player,
+				hitButton = hitBtn,
 				col = spawn.col,
 				row = spawn.row,
 				span = enemyDef.gridSpan,
@@ -525,9 +527,13 @@ function BattleStageView.MountBattlePrepStage(
 		local cell = Theme.Stage.CellSize
 		-- Foot sits horizontally centered across span cells, near bottom edge of bottom-most row
 		local centerX = origin.X + (u.col + u.span * 0.5) * cell
-		local footY = origin.Y + (u.row + u.span) * cell - 2
+		local footLift = 2
+		local footY = origin.Y + (u.row + u.span) * cell - footLift
 		u.holder.Position = UDim2.fromOffset(math.round(centerX * scale), math.round(footY * scale))
 		u.player:SetScale(scale)
+		local hitPx = math.round(u.span * cell * scale)
+		u.hitButton.Position = UDim2.new(0.5, 0, 1, math.round(footLift * scale))
+		u.hitButton.Size = UDim2.fromOffset(hitPx, hitPx)
 	end
 
 	local function applyLayout(scale: number)
@@ -590,7 +596,7 @@ function BattleStageView.MountBattlePrepStage(
 				hpTrack.BackgroundColor3 = Theme.Colors.BorderDark
 				hpTrack.BorderSizePixel = 0
 				hpTrack.ZIndex = 8
-				hpTrack.Parent = player:GetRoot()
+				hpTrack.Parent = player:GetBody()
 
 				local hpFill = Instance.new("Frame")
 				hpFill.Size = UDim2.fromScale(hpRatio, 1)
@@ -598,14 +604,14 @@ function BattleStageView.MountBattlePrepStage(
 				hpFill.BorderSizePixel = 0
 				hpFill.Parent = hpTrack
 
-				-- Drag / Tap interaction handle directly on the deployed Hero sprite
+				-- Drag / Tap handle, exactly the hero's own cell so neighbors stay tappable
 				local dragBtn = Instance.new("TextButton")
 				dragBtn.Name = "DragHandle"
-				dragBtn.Size = UDim2.fromScale(1, 1)
+				dragBtn.AnchorPoint = Vector2.new(0.5, 1)
 				dragBtn.BackgroundTransparency = 1
 				dragBtn.Text = ""
 				dragBtn.ZIndex = 10
-				dragBtn.Parent = player:GetRoot()
+				dragBtn.Parent = holder
 
 				dragBtn.InputBegan:Connect(function(input: InputObject)
 					if
@@ -622,6 +628,7 @@ function BattleStageView.MountBattlePrepStage(
 				local vis: UnitVisual = {
 					holder = holder,
 					player = player,
+					hitButton = dragBtn,
 					col = p.col,
 					row = p.row,
 					span = 1,
