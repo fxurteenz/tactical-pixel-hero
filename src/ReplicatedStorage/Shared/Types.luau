@@ -1,0 +1,214 @@
+--!strict
+-- Shared Luau Type Contracts across Client, Server, and 2D Engine.
+-- Matches docs/ARCHITECTURE_CONTRACT.md.
+
+export type Language = "th" | "en"
+export type AnimName = "Idle" | "Walk" | "Attack" | "Burst" | "Ultimate" | "Hit" | "Die"
+export type Facing = "right" | "left"
+
+export type AnimClipSpec = {
+	row: number,
+	startCol: number?,
+	frames: number,
+	fps: number,
+	loop: boolean,
+}
+
+export type SpriteSheetSpec = {
+	id: string,
+	imageId: string,
+	frameSize: Vector2,
+	defaultFacing: Facing,
+	anchor: Vector2,
+	wireframeColor: Color3,
+	wireframeLabel: string,
+	animations: { [AnimName]: AnimClipSpec },
+}
+
+export type RaceId = "human" | "race_2" | "race_3" | "race_4" | "race_5"
+export type ClassId = "warrior" | "mage" | "gunner" | "lancer" | "giant"
+
+export type GridOffset = {
+	dx: number,
+	dy: number,
+	isPrimary: boolean?,
+}
+
+export type HeroBaseStats = {
+	maxHp: number,
+	atk: number,
+	attackInterval: number,
+	moveSpeed: number,
+	range: number,
+	ultStacks: number,
+	supplyCost: number,
+}
+
+export type HeroDef = {
+	id: string,
+	race: RaceId,
+	classId: ClassId,
+	nameKey: string,
+	spriteId: string,
+	unlockCost: number,
+	isStarterFree: boolean,
+	isImplemented: boolean,
+	baseStats: HeroBaseStats,
+	patternPreview: { GridOffset },
+	burstDescKey: string,
+	ultDescKey: string,
+	raceTraitKey: string,
+}
+
+export type SkillRarity = "common" | "rare" | "epic" | "legendary"
+export type SkillCategory =
+	"position"
+	| "cycle"
+	| "sustain"
+	| "class"
+	| "race_team"
+	| "economy_risk"
+	| "slot_expander"
+
+export type PassiveSkillDef = {
+	id: string,
+	nameTh: string,
+	nameEn: string,
+	benefitTh: string,
+	tradeoffTh: string?,
+	category: SkillCategory,
+	rarity: SkillRarity,
+	shopPrice: number,
+	isSlotExpander: boolean,
+	requiredClass: ClassId?,
+	isTeamAuraUnique: boolean,
+	isMvp: boolean,
+}
+
+export type RunPhase = "map" | "battle_prep" | "battle_resolved" | "shop" | "event" | "camp"
+
+export type RunHeroInstance = {
+	instanceId: string,
+	heroId: string,
+	level: number,
+	exp: number,
+	currentHp: number,
+	normalSkills: { string },
+	expanderSkills: { string },
+}
+
+export type ShopOffer = {
+	offerId: string,
+	itemType: "skill" | "team_heal" | "full_heal" | "supply" | "hero_roll",
+	refId: string?,
+	price: number,
+	locked: boolean,
+	purchased: boolean,
+}
+
+export type CombatPlacement = {
+	instanceId: string,
+	col: number,
+	row: number,
+}
+
+export type CombatEvent =
+	| { t: number, kind: "Move", unitId: string, toCol: number, toRow: number }
+	| { t: number, kind: "BurstStart", unitId: string, duration: number }
+	| { t: number, kind: "Attack", attackerId: string, targetIds: { string }, isUlt: boolean }
+	| { t: number, kind: "Damage", sourceId: string, targetId: string, amount: number, hpAfter: number }
+	| { t: number, kind: "Heal", sourceId: string, targetId: string, amount: number, hpAfter: number }
+	| { t: number, kind: "StackChange", unitId: string, stacks: number, maxStacks: number }
+	| { t: number, kind: "UnitDied", unitId: string }
+
+export type UnitCombatSummary = {
+	unitId: string,
+	damageDealt: number,
+	damageTaken: number,
+	healingDone: number,
+	kills: number,
+	survived: boolean,
+}
+
+export type CombatReplayLog = {
+	won: boolean,
+	reason: "enemies_defeated" | "team_wiped" | "timeout",
+	duration: number,
+	events: { CombatEvent },
+	summary: { UnitCombatSummary },
+	rewards: {
+		runGold: number,
+		expPerHero: { [string]: number },
+	}?,
+}
+
+export type PendingBattleState = {
+	stageSeed: number,
+	preBattleHp: { [string]: number },
+	placements: { [string]: { col: number, row: number } }?,
+	replayLog: CombatReplayLog?,
+}
+
+export type ActiveRunSnapshot = {
+	runId: string,
+	seed: number,
+	mapIndex: number,
+	stageNumber: number,
+	phase: RunPhase,
+	currentNodeId: string,
+	clearedNodeIds: { string },
+	runGold: number,
+	supplyCap: number,
+	team: { RunHeroInstance },
+	skillBag: { string },
+	shopOffers: { ShopOffer }?,
+	pendingBattle: PendingBattleState?,
+}
+
+export type PlayerSettings = {
+	bgmVolume: number,
+	sfxVolume: number,
+	combatSpeed: number,
+	language: Language,
+}
+
+export type PlayerSettingsPatch = {
+	bgmVolume: number?,
+	sfxVolume: number?,
+	combatSpeed: number?,
+	language: Language?,
+}
+
+export type PlayerProfile = {
+	schemaVersion: number,
+	permanentGold: number,
+	unlockedHeroes: { [string]: boolean },
+	bestStage: number,
+	totalRuns: number,
+	settings: PlayerSettings,
+	activeRun: ActiveRunSnapshot?,
+}
+
+export type TopUpPackId = "pack_100" | "pack_250"
+
+export type ApiResult<T> = {
+	ok: boolean,
+	data: T?,
+	errorCode: string?,
+}
+
+export type ScreenName = "Boot" | "MainMenu" | "HeroBrowser" | "RunEntryStub"
+export type HeroBrowserMode = "roster" | "starter_select"
+export type ModalName = "Settings" | "CurrencyShop" | "Confirm"
+
+export type ConfirmModalProps = {
+	title: string,
+	message: string,
+	confirmText: string,
+	cancelText: string,
+	isDanger: boolean?,
+	onConfirm: () -> (),
+	onCancel: (() -> ())?,
+}
+
+return {}

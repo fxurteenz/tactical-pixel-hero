@@ -1,0 +1,128 @@
+--!strict
+-- Studio-Only Dev Debug Bar mounted in OverlayLayer (DisplayOrder = 40).
+-- Strictly disabled outside Roblox Studio per docs/ARCHITECTURE_CONTRACT.md.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Fusion = require(ReplicatedStorage.Packages.Fusion)
+local Theme = require(ReplicatedStorage.Shared.Config.Theme)
+
+local UIRoot = script.Parent.Parent
+local AppState = require(UIRoot.AppState)
+local PixelPanel = require(UIRoot.Components.PixelPanel)
+local PixelButton = require(UIRoot.Components.PixelButton)
+
+type Scope = Fusion.Scope<typeof(Fusion)>
+type AppStateInstance = AppState.AppStateInstance
+
+export type DevDebugBarProps = {
+	AppState: AppStateInstance,
+	OnResetNavigate: () -> (),
+}
+
+local function DevDebugBar(scope: Scope, props: DevDebugBarProps): GuiObject?
+	if not RunService:IsStudio() then
+		return nil
+	end
+
+	local state = props.AppState
+	local collapsed = scope:Value(false)
+	local devLabelText = state:Text(scope, "dev_label")
+
+	return PixelPanel(scope, {
+		Name = "DevDebugBar",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -6),
+		Size = scope:Computed(function(use)
+			return if use(collapsed)
+				then UDim2.fromOffset(140, 34)
+				else UDim2.fromOffset(480, 42)
+		end),
+		BackgroundColor3 = Theme.Colors.BackdropDark,
+		BackgroundTransparency = 0.12,
+		BorderColor3 = Theme.Colors.AccentCyan,
+		Padding = 4,
+		ZIndex = 50,
+		Children = {
+			scope:New "UIListLayout" {
+				FillDirection = Enum.FillDirection.Horizontal,
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				Padding = UDim.new(0, 6),
+			},
+			PixelButton(scope, {
+				Name = "ToggleCollapse",
+				Text = scope:Computed(function(use)
+					local label = use(devLabelText)
+					return if use(collapsed) then (label .. " ▲") else (label .. " ▼")
+				end),
+				Variant = "ghost",
+				Size = UDim2.fromOffset(118, 32),
+				MinHeight = 32,
+				TextSize = 11,
+				LayoutOrder = 1,
+				OnClick = function()
+					collapsed:set(not Fusion.peek(collapsed))
+				end,
+			}),
+			scope:New "Frame" {
+				Name = "Actions",
+				Size = UDim2.new(1, -126, 1, 0),
+				BackgroundTransparency = 1,
+				Visible = scope:Computed(function(use)
+					return not use(collapsed)
+				end),
+				LayoutOrder = 2,
+				[Fusion.Children] = {
+					scope:New "UIListLayout" {
+						FillDirection = Enum.FillDirection.Horizontal,
+						VerticalAlignment = Enum.VerticalAlignment.Center,
+						SortOrder = Enum.SortOrder.LayoutOrder,
+						Padding = UDim.new(0, 6),
+					},
+					PixelButton(scope, {
+						Name = "AddGoldBtn",
+						Text = state:Text(scope, "dev_add_gold"),
+						Variant = "gold",
+						Size = UDim2.fromOffset(82, 32),
+						MinHeight = 32,
+						TextSize = 12,
+						LayoutOrder = 1,
+						OnClick = function()
+							state:DevAddGold(200)
+						end,
+					}),
+					PixelButton(scope, {
+						Name = "ToggleRunBtn",
+						Text = state:Text(scope, "dev_toggle_run"),
+						Variant = "secondary",
+						Size = UDim2.fromOffset(116, 32),
+						MinHeight = 32,
+						TextSize = 12,
+						LayoutOrder = 2,
+						OnClick = function()
+							state:DevToggleActiveRun()
+						end,
+					}),
+					PixelButton(scope, {
+						Name = "ResetBtn",
+						Text = state:Text(scope, "dev_reset"),
+						Variant = "danger",
+						Size = UDim2.fromOffset(118, 32),
+						MinHeight = 32,
+						TextSize = 12,
+						LayoutOrder = 3,
+						OnClick = function()
+							state:DevResetProfile()
+							props.OnResetNavigate()
+						end,
+					}),
+				},
+			},
+		},
+	})
+end
+
+return DevDebugBar
