@@ -95,7 +95,14 @@ local CLASS_COMBAT: { [ClassId]: HeroCombatSpec } = {
 -- Mini pattern grid offsets relative to Hero at (col=1, row=1) in a 7x3 preview grid
 local CLASS_PATTERNS: { [ClassId]: { GridOffset } } = {
 	sword = {
+		{ dx = 1, dy = -1, isPrimary = false },
 		{ dx = 1, dy = 0, isPrimary = true },
+		{ dx = 1, dy = 1, isPrimary = false },
+		{ dx = 0, dy = -1, isPrimary = false },
+		{ dx = 0, dy = 1, isPrimary = false },
+		{ dx = -1, dy = -1, isPrimary = false },
+		{ dx = -1, dy = 0, isPrimary = false },
+		{ dx = -1, dy = 1, isPrimary = false },
 	},
 	tank = {
 		{ dx = 1, dy = -1, isPrimary = true },
@@ -103,7 +110,14 @@ local CLASS_PATTERNS: { [ClassId]: { GridOffset } } = {
 		{ dx = 1, dy = 1, isPrimary = true },
 	},
 	assassin = {
+		{ dx = 1, dy = -1, isPrimary = false },
 		{ dx = 1, dy = 0, isPrimary = true },
+		{ dx = 1, dy = 1, isPrimary = false },
+		{ dx = 0, dy = -1, isPrimary = false },
+		{ dx = 0, dy = 1, isPrimary = false },
+		{ dx = -1, dy = -1, isPrimary = false },
+		{ dx = -1, dy = 0, isPrimary = false },
+		{ dx = -1, dy = 1, isPrimary = false },
 	},
 	mage = {
 		{ dx = 3, dy = 0, isPrimary = true },
@@ -113,11 +127,21 @@ local CLASS_PATTERNS: { [ClassId]: { GridOffset } } = {
 		{ dx = 3, dy = 1, isPrimary = false },
 	},
 	gunner = {
+		{ dx = 1, dy = -1, isPrimary = false },
 		{ dx = 1, dy = 0, isPrimary = false },
+		{ dx = 1, dy = 1, isPrimary = false },
+		{ dx = 2, dy = -1, isPrimary = false },
 		{ dx = 2, dy = 0, isPrimary = false },
+		{ dx = 2, dy = 1, isPrimary = false },
+		{ dx = 3, dy = -1, isPrimary = false },
 		{ dx = 3, dy = 0, isPrimary = false },
+		{ dx = 3, dy = 1, isPrimary = false },
+		{ dx = 4, dy = -1, isPrimary = true },
 		{ dx = 4, dy = 0, isPrimary = false },
-		{ dx = 5, dy = 0, isPrimary = true },
+		{ dx = 4, dy = 1, isPrimary = false },
+		{ dx = 5, dy = -1, isPrimary = false },
+		{ dx = 5, dy = 0, isPrimary = false },
+		{ dx = 5, dy = 1, isPrimary = false },
 	},
 }
 

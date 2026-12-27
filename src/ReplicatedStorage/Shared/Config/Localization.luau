@@ -87,7 +87,7 @@ local STRINGS: { [Language]: { [string]: string } } = {
 
 		ult_sword = "ฟันหนักใส่เป้าหมายใกล้สุด สร้างดาเมจสูง",
 		ult_mage = "ระเบิดเวทใส่เป้าหมายและ 8 ช่องรอบตัวมัน",
-		ult_gunner = "ยิงกระสุนเจาะเกราะใส่ศัตรูที่อยู่ไกลสุดในระยะ",
+		ult_gunner = "ยิงกระสุนเจาะเกราะใส่ศัตรูที่ใกล้สุด ยิงเฉียงได้",
 		ult_assassin = "รัวดาบใส่เป้าหมาย แรงขึ้นอีกเมื่อมันกำลังสู้กับเพื่อน",
 		ult_tank = "ทุบพื้นกวาดศัตรู 3 ช่องด้านหน้าอย่างรุนแรง",
 
@@ -311,7 +311,7 @@ local STRINGS: { [Language]: { [string]: string } } = {
 
 		ult_sword = "Heavy cleave against the nearest enemy.",
 		ult_mage = "Arcane blast hitting the target and the 8 tiles around it.",
-		ult_gunner = "Armor-piercing snipe targeting the furthest enemy in range.",
+		ult_gunner = "Armor-piercing shot at the nearest enemy, at any angle.",
 		ult_assassin = "Blade flurry on the target, stronger while it fights an ally.",
 		ult_tank = "Earth-shattering slam sweeping all 3 tiles ahead.",
 

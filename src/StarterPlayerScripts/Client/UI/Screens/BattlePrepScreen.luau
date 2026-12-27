@@ -17,6 +17,7 @@ local Localization = require(ReplicatedStorage.Shared.Config.Localization)
 local HeroData = require(ReplicatedStorage.Shared.Data.HeroData)
 local StageData = require(ReplicatedStorage.Shared.Data.StageData)
 local AssetRegistry = require(ReplicatedStorage.Shared.Config.AssetRegistry)
+local Targeting = require(ReplicatedStorage.Shared.Combat.Targeting)
 
 local ClientRoot = script.Parent.Parent.Parent
 local StageScaler = require(ClientRoot.Engine2D.StageScaler)
@@ -49,49 +50,13 @@ export type BattlePrepParams = {
 	OnStartBattle: (placements: { CombatPlacement }) -> (),
 }
 
--- Compute tiles reachable from (col, row) on the 15x7 board based on Hero class pattern
+-- Tiles the hero can hit from (col, row), diagonals included; same rule as the fight
 local function computeRangeCells(heroId: string, col: number, row: number): { { col: number, row: number } }
 	local def = HeroData.ById[heroId]
 	if not def then
 		return {}
 	end
-	local cells: { { col: number, row: number } } = {}
-	local range = def.baseStats.range
-
-	if def.classId == "tank" then
-		-- Sweeps 3 front tiles (col+1, row-1..row+1)
-		for dy = -1, 1 do
-			local tc = col + 1
-			local tr = row + dy
-			if tc >= 0 and tc < Theme.Stage.GridCols and tr >= 0 and tr < Theme.Stage.GridRows then
-				table.insert(cells, { col = tc, row = tr })
-			end
-		end
-	elseif range <= 1 then
-		-- Range 1 (Sword, Assassin): 8 surrounding tiles
-		for dx = -1, 1 do
-			for dy = -1, 1 do
-				if not (dx == 0 and dy == 0) then
-					local tc, tr = col + dx, row + dy
-					if tc >= 0 and tc < Theme.Stage.GridCols and tr >= 0 and tr < Theme.Stage.GridRows then
-						table.insert(cells, { col = tc, row = tr })
-					end
-				end
-			end
-		end
-	else
-		-- Range 2+ (Mage=3, Gunner=5): Manhattan distance
-		for c = 0, Theme.Stage.GridCols - 1 do
-			for r = 0, Theme.Stage.GridRows - 1 do
-				local dist = math.abs(c - col) + math.abs(r - row)
-				if dist >= 1 and dist <= range then
-					table.insert(cells, { col = c, row = r })
-				end
-			end
-		end
-	end
-
-	return cells
+	return Targeting.getCellsInRange(col, row, def.baseStats.range, Theme.Stage.GridCols, Theme.Stage.GridRows)
 end
 
 local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
