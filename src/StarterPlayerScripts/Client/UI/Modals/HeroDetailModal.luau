@@ -360,8 +360,8 @@ local function HeroDetailModal(scope: Scope, params: HeroDetailModalParams, clos
 								Size = UDim2.fromScale(1, 1),
 								BackgroundTransparency = 1,
 								BorderSizePixel = 0,
-								ScrollBarThickness = 4,
-								ScrollBarImageColor3 = Theme.Colors.InkSoft,
+								ScrollBarThickness = 8, -- wide and dark so phones show there is more to read
+								ScrollBarImageColor3 = Theme.Colors.Ink,
 								AutomaticCanvasSize = Enum.AutomaticSize.Y,
 								CanvasSize = UDim2.fromOffset(0, 0),
 								[Fusion.Children] = {
@@ -369,7 +369,7 @@ local function HeroDetailModal(scope: Scope, params: HeroDetailModalParams, clos
 										PaddingTop = UDim.new(0, 2),
 										PaddingBottom = UDim.new(0, 2),
 										PaddingLeft = UDim.new(0, 2),
-										PaddingRight = UDim.new(0, 10), -- keeps content clear of the scroll bar
+										PaddingRight = UDim.new(0, 14), -- keeps content clear of the scroll bar
 									},
 									scope:New "UIListLayout" {
 										FillDirection = Enum.FillDirection.Vertical,
