@@ -222,8 +222,8 @@ local STRINGS: { [Language]: { [string]: string } } = {
 		node_event_gold = "เก็บเหรียญ +8 & ไปต่อ",
 		node_battle_title = "จำลองผลด่านบอส",
 		node_battle_desc = "วางฮีโร่ {count} ตัวพร้อมสู้ด่าน {stage} แล้ว บอสยังไม่ได้ออกแบบ เลือกผลไฟต์เองไปก่อน",
-		node_battle_win = "✓ จำลองชนะ (+{gold} เหรียญ · +{exp} EXP)",
-		node_battle_lose = "✕ จำลองแพ้ (กลับไปจัดทีมใหม่)",
+		node_battle_win = "จำลองชนะ (+{gold} เหรียญ · +{exp} EXP)",
+		node_battle_lose = "จำลองแพ้ (กลับไปจัดทีมใหม่)",
 
 		-- BattleScreen (fight replay + result)
 		battle_stage_title = "ด่าน {stage} · {zone}",
@@ -478,8 +478,8 @@ local STRINGS: { [Language]: { [string]: string } } = {
 		node_event_gold = "Collect +8 Run Gold & Continue",
 		node_battle_title = "Boss Battle Mock",
 		node_battle_desc = "{count} hero(es) deployed for Stage {stage}. Bosses are not designed yet, so choose the result.",
-		node_battle_win = "✓ Simulate Win (+{gold} Gold · +{exp} EXP)",
-		node_battle_lose = "✕ Simulate Defeat (Back to Prep)",
+		node_battle_win = "Simulate Win (+{gold} Gold · +{exp} EXP)",
+		node_battle_lose = "Simulate Defeat (Back to Prep)",
 
 		-- BattleScreen (fight replay + result)
 		battle_stage_title = "Stage {stage} · {zone}",

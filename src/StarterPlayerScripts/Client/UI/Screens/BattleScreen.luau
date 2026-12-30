@@ -21,6 +21,8 @@ local UIRoot = script.Parent.Parent
 local AppState = require(UIRoot.AppState)
 local PixelPanel = require(UIRoot.Components.PixelPanel)
 local PixelButton = require(UIRoot.Components.PixelButton)
+local PixelDialog = require(UIRoot.Components.PixelDialog)
+local PixelText = require(UIRoot.Components.PixelText)
 
 type Scope = Fusion.Scope<typeof(Fusion)>
 type AppStateInstance = AppState.AppStateInstance
@@ -76,7 +78,7 @@ local function BattleScreen(scope: Scope, params: BattleScreenParams): Frame
 					FontFace = font,
 					Text = text,
 					TextColor3 = color,
-					TextSize = 14,
+					TextSize = 15,
 					TextXAlignment = if i == 1 then Enum.TextXAlignment.Left else Enum.TextXAlignment.Right,
 					TextTruncate = Enum.TextTruncate.AtEnd,
 					LayoutOrder = i,
@@ -125,7 +127,7 @@ local function BattleScreen(scope: Scope, params: BattleScreenParams): Frame
 				rows,
 				createRow(
 					heroCount,
-					if summary.survived then Theme.Colors.TextPrimary else Theme.Colors.TextMuted,
+					if summary.survived then Theme.Colors.Ink else Theme.Colors.InkDanger,
 					Theme.Fonts.Body,
 					{
 						state:Text(scope, def.nameKey),
@@ -152,7 +154,6 @@ local function BattleScreen(scope: Scope, params: BattleScreenParams): Frame
 		then "battle_won_title"
 		elseif log.reason == "timeout" then "battle_timeout_title"
 		else "battle_lost_title"
-	local accent = if log.won then Theme.Colors.AccentGold else Theme.Colors.Danger
 
 	local buttons: { any } = {
 		scope:New "UIListLayout" {
@@ -247,7 +248,8 @@ local function BattleScreen(scope: Scope, params: BattleScreenParams): Frame
 				Text = state:Text(scope, "battle_exit_menu"),
 				Variant = "ghost",
 				Position = UDim2.fromOffset(Theme.Layout.SafeMarginX, Theme.Layout.SafeMarginY),
-				Size = UDim2.fromOffset(92, 44),
+				Icon = "back",
+				Size = UDim2.fromOffset(112, 44),
 				TextSize = 14,
 				OnClick = function()
 					actOnce(params.OnExitToMenu)
@@ -258,9 +260,6 @@ local function BattleScreen(scope: Scope, params: BattleScreenParams): Frame
 				AnchorPoint = Vector2.new(0.5, 0),
 				Position = UDim2.new(0.5, 0, 0, Theme.Layout.SafeMarginY),
 				Size = UDim2.fromOffset(280, 36),
-				BackgroundColor3 = Theme.Colors.BackdropDark,
-				BackgroundTransparency = 0.2,
-				BorderColor3 = Theme.Colors.BorderDefault,
 				Padding = 6,
 				Children = scope:New "TextLabel" {
 					Size = UDim2.fromScale(1, 1),
@@ -291,82 +290,71 @@ local function BattleScreen(scope: Scope, params: BattleScreenParams): Frame
 					state:UpdateSettings({ combatSpeed = if Fusion.peek(combatSpeed) == 1 then 2 else 1 })
 				end,
 			}),
-			PixelPanel(scope, {
+			scope:New "Frame" {
 				Name = "ResultPanel",
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.52),
-				Size = UDim2.new(0, 500, 0, 176 + listHeight),
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
 				Visible = isFinished,
-				BackgroundColor3 = Theme.Colors.PanelBg,
-				BackgroundTransparency = 0.04,
-				BorderColor3 = accent,
-				Padding = 12,
 				ZIndex = 10,
-				Children = {
-					scope:New "UIListLayout" {
-						FillDirection = Enum.FillDirection.Vertical,
-						SortOrder = Enum.SortOrder.LayoutOrder,
-						Padding = UDim.new(0, 6),
-					},
-					scope:New "TextLabel" {
-						Name = "Title",
-						Size = UDim2.new(1, 0, 0, 28),
-						BackgroundTransparency = 1,
-						FontFace = Theme.Fonts.Title,
-						Text = state:Text(scope, titleKey),
-						TextColor3 = accent,
-						TextSize = 22,
-						LayoutOrder = 1,
-					},
-					scope:New "TextLabel" {
-						Name = "Detail",
-						Size = UDim2.new(1, 0, 0, 20),
-						BackgroundTransparency = 1,
-						FontFace = Theme.Fonts.Body,
-						Text = if log.won
-							then state:Text(scope, "battle_reward", function()
-								return { gold = stageDef.rewardGold, exp = stageDef.rewardExp }
-							end)
-							else state:Text(scope, "battle_lost_hint"),
-						TextColor3 = Theme.Colors.TextPrimary,
-						TextSize = 14,
-						TextTruncate = Enum.TextTruncate.AtEnd,
-						LayoutOrder = 2,
-					},
-					scope:New "Frame" {
-						Name = "Header",
-						Size = UDim2.new(1, 0, 0, ROW_HEIGHT),
-						BackgroundTransparency = 1,
-						LayoutOrder = 3,
-						[Fusion.Children] = createRow(0, Theme.Colors.TextSecondary, Theme.Fonts.Heading, {
-							state:Text(scope, "battle_col_hero"),
-							state:Text(scope, "battle_col_damage"),
-							state:Text(scope, "battle_col_taken"),
-							state:Text(scope, "battle_col_kills"),
-							state:Text(scope, "battle_col_hp"),
+				[Fusion.Children] = PixelDialog(scope, {
+					Name = "ResultDialog",
+					Title = state:Text(scope, titleKey),
+					RibbonColor = if log.won then "green" else "red",
+					Size = Vector2.new(560, 198 + listHeight),
+					HasCloseButton = false,
+					OnDismiss = function() end, -- the player has to pick one of the buttons
+					Children = {
+						PixelText(scope, {
+							Name = "Detail",
+							Size = UDim2.new(1, 0, 0, 22),
+							Text = if log.won
+								then state:Text(scope, "battle_reward", function()
+									return { gold = stageDef.rewardGold, exp = stageDef.rewardExp }
+								end)
+								else state:Text(scope, "battle_lost_hint"),
+							TextSize = 16,
+							TextTruncate = Enum.TextTruncate.AtEnd,
 						}),
+						PixelPanel(scope, {
+							Name = "Summary",
+							Position = UDim2.fromOffset(0, 28),
+							Size = UDim2.new(1, 0, 0, ROW_HEIGHT + listHeight + 20),
+							Frame = "inset",
+							Padding = 10,
+							Children = {
+								createRow(0, Theme.Colors.InkSoft, Theme.Fonts.Heading, {
+									state:Text(scope, "battle_col_hero"),
+									state:Text(scope, "battle_col_damage"),
+									state:Text(scope, "battle_col_taken"),
+									state:Text(scope, "battle_col_kills"),
+									state:Text(scope, "battle_col_hp"),
+								}),
+								scope:New "ScrollingFrame" {
+									Name = "HeroRows",
+									Position = UDim2.fromOffset(0, ROW_HEIGHT),
+									Size = UDim2.new(1, 0, 0, listHeight),
+									BackgroundTransparency = 1,
+									BorderSizePixel = 0,
+									ScrollBarThickness = 4,
+									ScrollBarImageColor3 = Theme.Colors.InkSoft,
+									ScrollingDirection = Enum.ScrollingDirection.Y,
+									AutomaticCanvasSize = Enum.AutomaticSize.Y,
+									CanvasSize = UDim2.fromOffset(0, 0),
+									[Fusion.Children] = rows,
+								},
+							},
+						}),
+						scope:New "Frame" {
+							Name = "Actions",
+							AnchorPoint = Vector2.new(0, 1),
+							Position = UDim2.fromScale(0, 1),
+							Size = UDim2.new(1, 0, 0, 48),
+							BackgroundTransparency = 1,
+							[Fusion.Children] = buttons,
+						},
 					},
-					scope:New "ScrollingFrame" {
-						Name = "HeroRows",
-						Size = UDim2.new(1, 0, 0, listHeight),
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						ScrollBarThickness = 4,
-						ScrollingDirection = Enum.ScrollingDirection.Y,
-						AutomaticCanvasSize = Enum.AutomaticSize.Y,
-						CanvasSize = UDim2.fromOffset(0, 0),
-						LayoutOrder = 4,
-						[Fusion.Children] = rows,
-					},
-					scope:New "Frame" {
-						Name = "Actions",
-						Size = UDim2.new(1, 0, 0, 50),
-						BackgroundTransparency = 1,
-						LayoutOrder = 5,
-						[Fusion.Children] = buttons,
-					},
-				},
-			}),
+				}),
+			},
 		},
 	} :: Frame
 end

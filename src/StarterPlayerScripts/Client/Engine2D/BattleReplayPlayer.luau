@@ -48,6 +48,7 @@ type UnitView = {
 	holder: Frame,
 	player: SpritePlayerInstance,
 	barAnchor: Frame,
+	barGap: number,
 	bar: UnitStatusBar.UnitStatusBarInstance,
 	subOrder: number,
 	col: number, -- tile the unit stands on or walks to
@@ -124,6 +125,9 @@ local Z_DIM = Z.UnitsBase - 10
 local Z_PARTICLES = Z.VFX + 5
 local Z_EFFECTS = Z.VFX + 20
 local Z_BARS = Z.VFX + 60
+-- Art px between the bar and the head; negative = over the hair
+local BAR_GAP = 0
+local BAR_GAP_CROWDED = -4 -- a unit stands right behind: drop the bar so its feet stay visible
 local Z_FLASH = Z.VFX + 70
 local Z_NUMBERS = Z.VFX + 80
 
@@ -383,6 +387,7 @@ function BattleReplayPlayer.Mount(
 				holder = holder,
 				player = player,
 				barAnchor = barAnchor,
+				barGap = BAR_GAP,
 				bar = bar,
 				subOrder = index % 10,
 				col = info.col,
@@ -809,6 +814,17 @@ function BattleReplayPlayer.Mount(
 	-- Frame update
 	-- =====================================================================
 
+	-- Is another unit standing in the row behind this one, where the bar would hide its feet?
+	local function isUnitBehind(unit: UnitView): boolean
+		for _, other in ipairs(units) do
+			local offset = unit.pos - other.pos
+			if other ~= unit and not other.fellAt and math.abs(offset.X) < 14 and offset.Y > 8 and offset.Y < 28 then
+				return true
+			end
+		end
+		return false
+	end
+
 	local function updateUnit(unit: UnitView, dt: number)
 		local fellAt = unit.fellAt
 		if fellAt then
@@ -857,9 +873,11 @@ function BattleReplayPlayer.Mount(
 		unit.holder.Position = UDim2.fromOffset(math.round(feet.X * scale), math.round(feet.Y * scale))
 		local rowFromFeet = (unit.pos.Y + FOOT_LIFT - Theme.Stage.GridOrigin.Y) / Theme.Stage.CellSize - 1
 		unit.holder.ZIndex = stageScaler:GetUnitZIndex(math.round(rowFromFeet), unit.subOrder)
+		local targetGap = if isUnitBehind(unit) then BAR_GAP_CROWDED else BAR_GAP
+		unit.barGap += (targetGap - unit.barGap) * math.min(1, dt * 12)
 		unit.barAnchor.Position = UDim2.fromOffset(
 			math.round(unit.pos.X * scale),
-			math.round((unit.pos.Y - unit.bodyHeight - 2) * scale)
+			math.round((unit.pos.Y - unit.bodyHeight - unit.barGap) * scale)
 		)
 	end
 

@@ -41,7 +41,8 @@ local WIDTH = 16
 local BOSS_WIDTH = 34
 local HP_HEIGHT = 2
 local BOSS_HP_HEIGHT = 3
-local STACK_HEIGHT = 1.5
+local STACK_HEIGHT = 1
+local OUTLINE = 0.5 -- thin, so the bar hides as little as possible of the unit standing behind it
 
 local HP_COLORS: { [Side]: Color3 } = {
 	hero = Theme.Colors.Success,
@@ -116,7 +117,7 @@ end
 
 function UnitStatusBar:_layout()
 	local s = self._scale
-	local outline = math.max(1, math.round(s))
+	local outline = math.max(1, math.round(OUTLINE * s))
 	local width = math.round((if self._isBoss then BOSS_WIDTH else WIDTH) * s)
 	local hpHeight = math.max(3, math.round((if self._isBoss then BOSS_HP_HEIGHT else HP_HEIGHT) * s))
 	local stackHeight = if self._needed > 0 then math.max(2, math.round(STACK_HEIGHT * s)) else 0
@@ -140,7 +141,7 @@ function UnitStatusBar:_layout()
 		segment.Size = UDim2.fromOffset(math.max(1, right - left), stackHeight)
 	end
 
-	self._glow.Thickness = outline
+	self._glow.Thickness = math.max(1, math.round(s * 0.75))
 end
 
 function UnitStatusBar:_paintStacks()
