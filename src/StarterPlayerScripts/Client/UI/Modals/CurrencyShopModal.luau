@@ -12,6 +12,10 @@ local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local UIRoot = script.Parent.Parent
 local AppState = require(UIRoot.AppState)
 local PixelPanel = require(UIRoot.Components.PixelPanel)
+local PixelDialog = require(UIRoot.Components.PixelDialog)
+local PixelIcon = require(UIRoot.Components.PixelIcon)
+local PixelText = require(UIRoot.Components.PixelText)
+local Ribbon = require(UIRoot.Components.Ribbon)
 local PixelButton = require(UIRoot.Components.PixelButton)
 
 type Scope = Fusion.Scope<typeof(Fusion)>
@@ -40,148 +44,87 @@ local function CurrencyShopModal(scope: Scope, state: AppStateInstance, closeSel
 			packCards,
 			PixelPanel(scope, {
 				Name = "Pack_" .. pack.id,
-				Size = UDim2.new(0.47, 0, 1, 0),
-				BackgroundColor3 = Theme.Colors.PanelSurfaceAlt,
-				BorderColor3 = if pack.isBestValue then Theme.Colors.AccentGold else Theme.Colors.BorderDefault,
-				Padding = 12,
+				Frame = if pack.isBestValue then "card_on" else "card",
+				Size = UDim2.new(0.5, -7, 1, 0),
+				Padding = 14,
 				LayoutOrder = index,
 				Children = {
-					scope:New "UIListLayout" {
-						FillDirection = Enum.FillDirection.Vertical,
-						HorizontalAlignment = Enum.HorizontalAlignment.Center,
-						VerticalAlignment = Enum.VerticalAlignment.Center,
-						SortOrder = Enum.SortOrder.LayoutOrder,
-						Padding = UDim.new(0, 8),
-					},
-					scope:New "TextLabel" {
-						Name = "BestValueBadge",
-						Size = UDim2.new(0.75, 0, 0, 20),
-						BackgroundColor3 = Theme.Colors.AccentGold,
-						BorderSizePixel = 0,
-						FontFace = Theme.Fonts.Heading,
-						Text = state:Text(scope, "shop_best_value"),
-						TextColor3 = Theme.Colors.TextDark,
-						TextSize = 12,
-						Visible = pack.isBestValue,
-						LayoutOrder = 1,
-					},
-					scope:New "TextLabel" {
+					PixelIcon(scope, {
+						Icon = "star",
+						PixelScale = 4,
+						AnchorPoint = Vector2.new(0.5, 0),
+						Position = UDim2.new(0.5, 0, 0, if pack.isBestValue then 14 else 6),
+					}),
+					PixelText(scope, {
 						Name = "GoldAmount",
-						Size = UDim2.new(1, 0, 0, 32),
-						BackgroundTransparency = 1,
+						AnchorPoint = Vector2.new(0, 1),
+						Position = UDim2.new(0, 0, 1, -50),
+						Size = UDim2.new(1, 0, 0, 26),
 						FontFace = Theme.Fonts.Title,
 						Text = goldLabel,
-						TextColor3 = Theme.Colors.AccentGold,
-						TextSize = 20,
-						LayoutOrder = 2,
-					},
+						TextSize = 19,
+					}),
 					PixelButton(scope, {
 						Name = "BuyPackBtn",
 						Text = priceLabel,
 						Variant = if pack.isBestValue then "gold" else "success",
-						Size = UDim2.new(1, 0, 0, 44),
-						LayoutOrder = 3,
+						AnchorPoint = Vector2.new(0, 1),
+						Position = UDim2.fromScale(0, 1),
+						Size = UDim2.new(1, 0, 0, 46),
 						OnClick = function()
 							state:PromptTopUp(pack.id)
 						end,
 					}),
 				},
+				Overlay = if pack.isBestValue
+					then Ribbon(scope, {
+						Name = "BestValueBadge",
+						Text = state:Text(scope, "shop_best_value"),
+						Color = "red",
+						TextSize = 14,
+						AnchorPoint = Vector2.new(0.5, 0),
+						Position = UDim2.new(0.5, 0, 0, -14),
+						Size = UDim2.fromOffset(150, 40),
+					})
+					else nil,
 			})
 		)
 	end
 
-	return scope:New "Frame" {
+	return PixelDialog(scope, {
 		Name = "CurrencyShopModalRoot",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		[Fusion.Children] = {
-			scope:New "TextButton" {
-				Name = "Scrim",
-				Size = UDim2.fromScale(1, 1),
-				BackgroundColor3 = Theme.Colors.ModalScrim,
-				BackgroundTransparency = 0.35,
-				BorderSizePixel = 0,
-				AutoButtonColor = false,
-				Text = "",
-				[Fusion.OnEvent "Activated"] = closeSelf,
+		Title = state:Text(scope, "shop_title"),
+		RibbonColor = "purple",
+		Size = Vector2.new(520, 368),
+		OnDismiss = closeSelf,
+		Children = {
+			scope:New "Frame" {
+				Name = "PacksContainer",
+				Position = UDim2.fromOffset(0, 12),
+				Size = UDim2.new(1, 0, 0, 190),
+				BackgroundTransparency = 1,
+				[Fusion.Children] = packCards,
 			},
-			PixelPanel(scope, {
-				Name = "Dialog",
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.fromOffset(480, 310),
-				BackgroundColor3 = Theme.Colors.PanelBg,
-				BorderColor3 = Theme.Colors.AccentGold,
-				Padding = 16,
-				ZIndex = 5,
-				Children = {
-					scope:New "UIListLayout" {
-						FillDirection = Enum.FillDirection.Vertical,
-						SortOrder = Enum.SortOrder.LayoutOrder,
-						Padding = UDim.new(0, 10),
-					},
-					scope:New "Frame" {
-						Name = "Header",
-						Size = UDim2.new(1, 0, 0, 44),
-						BackgroundTransparency = 1,
-						LayoutOrder = 1,
-						[Fusion.Children] = {
-							scope:New "TextLabel" {
-								Name = "Title",
-								Size = UDim2.new(1, -90, 1, 0),
-								BackgroundTransparency = 1,
-								FontFace = Theme.Fonts.Title,
-								Text = state:Text(scope, "shop_title"),
-								TextColor3 = Theme.Colors.AccentGold,
-								TextSize = 20,
-								TextXAlignment = Enum.TextXAlignment.Left,
-							},
-							PixelButton(scope, {
-								Name = "CloseBtn",
-								Text = state:Text(scope, "modal_close"),
-								Variant = "secondary",
-								AnchorPoint = Vector2.new(1, 0.5),
-								Position = UDim2.fromScale(1, 0.5),
-								Size = UDim2.fromOffset(80, 40),
-								MinHeight = 40,
-								TextSize = 14,
-								OnClick = closeSelf,
-							}),
-						},
-					},
-					scope:New "Frame" {
-						Name = "PacksContainer",
-						Size = UDim2.new(1, 0, 0, 146),
-						BackgroundTransparency = 1,
-						LayoutOrder = 2,
-						[Fusion.Children] = packCards,
-					},
-					scope:New "TextLabel" {
-						Name = "ComplianceNote",
-						Size = UDim2.new(1, 0, 0, 44),
-						BackgroundTransparency = 1,
-						FontFace = Theme.Fonts.Body,
-						Text = state:Text(scope, "shop_compliance_note"),
-						TextColor3 = Theme.Colors.TextSecondary,
-						TextSize = 12,
-						TextWrapped = true,
-						LayoutOrder = 3,
-					},
-					scope:New "TextLabel" {
-						Name = "StudioMockNote",
-						Size = UDim2.new(1, 0, 0, 18),
-						BackgroundTransparency = 1,
-						FontFace = Theme.Fonts.Mono,
-						Text = state:Text(scope, "shop_mock_notice"),
-						TextColor3 = Theme.Colors.AccentCyan,
-						TextSize = 11,
-						Visible = RunService:IsStudio(),
-						LayoutOrder = 4,
-					},
-				},
+			PixelText(scope, {
+				Name = "ComplianceNote",
+				Position = UDim2.fromOffset(0, 210),
+				Size = UDim2.new(1, 0, 0, 44),
+				Text = state:Text(scope, "shop_compliance_note"),
+				TextColor3 = Theme.Colors.InkSoft,
+				TextSize = 13,
+				TextWrapped = true,
+			}),
+			PixelText(scope, {
+				Name = "StudioMockNote",
+				Position = UDim2.fromOffset(0, 256),
+				Size = UDim2.new(1, 0, 0, 18),
+				Text = state:Text(scope, "shop_mock_notice"),
+				TextColor3 = Theme.Colors.InkSoft,
+				TextSize = 12,
+				Visible = RunService:IsStudio(),
 			}),
 		},
-	} :: Frame
+	})
 end
 
 return CurrencyShopModal

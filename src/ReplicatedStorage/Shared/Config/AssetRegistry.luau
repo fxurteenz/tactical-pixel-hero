@@ -166,6 +166,14 @@ local Images: { [string]: string } = {
 	ui_map_path = "rbxassetid://73891825613105",
 }
 
+-- UI sheets in assets/ui; UiSheet.luau says where each frame, icon and skill book sits
+local UiImages: { [string]: string } = {
+	ui_kit = "",
+	ui_icons = "",
+	ui_skills = "",
+	ui_paper = "",
+}
+
 -- All 25 Hero Spritesheets (5 Races x 5 Classes)
 local Sprites: { [string]: SpriteSheetSpec } = {
 	-- Race 1: Human (MVP)
@@ -242,12 +250,13 @@ local Effects: { [string]: EffectSheetSpec } = {
 
 local AssetRegistry = {
 	Images = Images,
+	UiImages = UiImages,
 	Sprites = Sprites,
 	Effects = Effects,
 }
 
 function AssetRegistry.getImageId(key: string): string
-	return Images[key] or ""
+	return Images[key] or UiImages[key] or ""
 end
 
 function AssetRegistry.getSpriteSpec(spriteId: string): SpriteSheetSpec?
@@ -269,6 +278,11 @@ end
 
 function AssetRegistry.getPreloadIds(): { string }
 	local ids: { string } = {}
+	for _, id in pairs(UiImages) do
+		if id ~= "" then
+			table.insert(ids, id)
+		end
+	end
 	for _, id in pairs(Images) do
 		if id ~= "" then
 			table.insert(ids, id)

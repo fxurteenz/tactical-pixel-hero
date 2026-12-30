@@ -1,6 +1,7 @@
 --!strict
 -- Reusable Pixel Art Button with Fusion 0.3 Spring feedback, minimum 44px touch height,
--- semantic variants, optional subtitle, and notification badge dot.
+-- semantic variants, optional icon and subtitle, and notification badge dot.
+-- Skinned from the UI kit; flat coloured while the UI sheets have no image id.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -10,6 +11,9 @@ local Theme = require(ReplicatedStorage.Shared.Config.Theme)
 local ClientRoot = script.Parent.Parent.Parent
 local AudioService = require(ClientRoot.Services.AudioService)
 
+local PixelIcon = require(script.Parent.PixelIcon)
+local UiSkin = require(script.Parent.UiSkin)
+
 type Scope = Fusion.Scope<typeof(Fusion)>
 type UsedAs<T> = Fusion.UsedAs<T>
 
@@ -17,7 +21,8 @@ export type ButtonVariant = "primary" | "secondary" | "success" | "danger" | "go
 
 export type PixelButtonProps = {
 	Name: string?,
-	Text: UsedAs<string>,
+	Text: UsedAs<string>?, -- leave out for an icon-only button
+	Icon: string?, -- key of UiSheet.Icons, shown before the text
 	SubText: UsedAs<string>?,
 	Variant: UsedAs<ButtonVariant>?,
 	Disabled: UsedAs<boolean>?,
@@ -28,55 +33,29 @@ export type PixelButtonProps = {
 	LayoutOrder: UsedAs<number>?,
 	ZIndex: UsedAs<number>?,
 	MinHeight: number?,
-	TextSize: number?,
+	TextSize: UsedAs<number>?,
 	OnClick: () -> (),
 }
 
-type VariantColors = {
-	bg: Color3,
-	hover: Color3,
-	border: Color3,
+type VariantStyle = {
+	frame: string,
 	text: Color3,
 }
 
-local VARIANT_STYLES: { [ButtonVariant]: VariantColors } = {
-	primary = {
-		bg = Theme.Colors.AccentOrange,
-		hover = Color3.fromHex("#f2a460"),
-		border = Theme.Colors.AccentGold,
-		text = Theme.Colors.TextDark,
-	},
-	secondary = {
-		bg = Theme.Colors.PanelSurface,
-		hover = Color3.fromHex("#5e507d"),
-		border = Theme.Colors.BorderLight,
-		text = Theme.Colors.TextPrimary,
-	},
-	success = {
-		bg = Theme.Colors.Success,
-		hover = Color3.fromHex("#6ad17e"),
-		border = Color3.fromHex("#9ce8aa"),
-		text = Theme.Colors.TextDark,
-	},
-	danger = {
-		bg = Theme.Colors.Danger,
-		hover = Color3.fromHex("#e85d5d"),
-		border = Color3.fromHex("#f29999"),
-		text = Theme.Colors.TextPrimary,
-	},
-	gold = {
-		bg = Theme.Colors.AccentGold,
-		hover = Color3.fromHex("#f5d26c"),
-		border = Theme.Colors.TextPrimary,
-		text = Theme.Colors.TextDark,
-	},
-	ghost = {
-		bg = Theme.Colors.PanelSurfaceAlt,
-		hover = Theme.Colors.PanelSurface,
-		border = Theme.Colors.BorderDefault,
-		text = Theme.Colors.TextSecondary,
-	},
+local VARIANT_STYLES: { [ButtonVariant]: VariantStyle } = {
+	primary = { frame = "btn_green", text = Theme.Colors.TextPrimary },
+	secondary = { frame = "btn_tan", text = Theme.Colors.TextPrimary },
+	success = { frame = "btn_green", text = Theme.Colors.TextPrimary },
+	danger = { frame = "btn_red", text = Theme.Colors.TextPrimary },
+	gold = { frame = "btn_gold", text = Theme.Colors.TextDark },
+	ghost = { frame = "btn_tan", text = Theme.Colors.TextSecondary },
 }
+
+-- The kit buttons have a lip at the bottom: the label sits above it, and drops with it when pressed
+local LIP_PX = 5
+local PRESS_PX = 3
+local ICON_GAP = 6
+local SIDE_PADDING = 12
 
 local function PixelButton(scope: Scope, props: PixelButtonProps): TextButton
 	local isHovered = scope:Value(false)
@@ -96,23 +75,12 @@ local function PixelButton(scope: Scope, props: PixelButtonProps): TextButton
 		return use(props.Variant)
 	end)
 
-	local targetBg = scope:Computed(function(use)
+	local frameName = scope:Computed(function(use): string
 		if use(disabledState) then
-			return Theme.Colors.Disabled
+			return "btn_off"
 		end
 		local style = VARIANT_STYLES[use(variantState)] or VARIANT_STYLES.secondary
-		if use(isHovered) then
-			return style.hover
-		end
-		return style.bg
-	end)
-
-	local targetBorder = scope:Computed(function(use)
-		if use(disabledState) then
-			return Theme.Colors.BorderDefault
-		end
-		local style = VARIANT_STYLES[use(variantState)] or VARIANT_STYLES.secondary
-		return style.border
+		return if use(isPressed) then style.frame .. "_down" else style.frame
 	end)
 
 	local targetText = scope:Computed(function(use)
@@ -143,36 +111,95 @@ local function PixelButton(scope: Scope, props: PixelButtonProps): TextButton
 	local minH = if props.MinHeight ~= nil then props.MinHeight else Theme.Layout.MinTouchHeight
 	local textSize = props.TextSize or 16
 
-	local labelChildren: { any } = {
-		scope:New "TextLabel" {
-			Name = "Title",
-			Size = if props.SubText then UDim2.new(1, 0, 0, textSize + 4) else UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			FontFace = Theme.Fonts.Heading,
-			Text = props.Text,
-			TextColor3 = targetText,
-			TextSize = textSize,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-			LayoutOrder = 1,
+	local content: { any } = {
+		scope:New "UIPadding" {
+			PaddingLeft = UDim.new(0, if props.Text then SIDE_PADDING else 0),
+			PaddingRight = UDim.new(0, if props.Text then SIDE_PADDING else 0),
+			PaddingTop = scope:Computed(function(use)
+				return UDim.new(0, if use(isPressed) then PRESS_PX else 0)
+			end),
+			PaddingBottom = scope:Computed(function(use)
+				return UDim.new(0, if use(isPressed) then LIP_PX - PRESS_PX else LIP_PX)
+			end),
+		},
+		scope:New "UIListLayout" {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, ICON_GAP),
 		},
 	}
 
-	if props.SubText then
-		table.insert(
-			labelChildren,
-			scope:New "TextLabel" {
-				Name = "SubTitle",
-				Size = UDim2.new(1, 0, 0, 14),
+	if props.Icon then
+		table.insert(content, PixelIcon(scope, { Icon = props.Icon, LayoutOrder = 1 }))
+	end
+
+	if props.Text ~= nil then
+		-- Next to an icon the label hugs its text, so icon and text are centred as one group
+		local labelSize = if props.Icon then UDim2.fromScale(0, 1) else UDim2.fromScale(1, 1)
+		local function label(name: string, text: UsedAs<string>, size: UsedAs<number>, lineHeight: number, font: Font, order: number): TextLabel
+			return scope:New "TextLabel" {
+				Name = name,
+				AutomaticSize = if props.Icon then Enum.AutomaticSize.X else Enum.AutomaticSize.None,
+				Size = UDim2.new(labelSize.X.Scale, 0, if props.SubText then 0 else 1, if props.SubText then lineHeight else 0),
 				BackgroundTransparency = 1,
-				FontFace = Theme.Fonts.Body,
-				Text = props.SubText,
+				FontFace = font,
+				Text = text,
 				TextColor3 = targetText,
-				TextTransparency = 0.2,
-				TextSize = 12,
-				TextTruncate = Enum.TextTruncate.AtEnd,
+				TextSize = size,
+				TextTruncate = if props.Icon then Enum.TextTruncate.None else Enum.TextTruncate.AtEnd,
+				LayoutOrder = order,
+			} :: TextLabel
+		end
+		table.insert(
+			content,
+			scope:New "Frame" {
+				Name = "Labels",
+				AutomaticSize = if props.Icon then Enum.AutomaticSize.X else Enum.AutomaticSize.None,
+				Size = labelSize,
+				BackgroundTransparency = 1,
 				LayoutOrder = 2,
+				[Fusion.Children] = {
+					scope:New "UIListLayout" {
+						FillDirection = Enum.FillDirection.Vertical,
+						HorizontalAlignment = Enum.HorizontalAlignment.Center,
+						VerticalAlignment = Enum.VerticalAlignment.Center,
+						SortOrder = Enum.SortOrder.LayoutOrder,
+					},
+					label("Title", props.Text, textSize, (Fusion.peek(textSize) :: number) + 6, Theme.Fonts.Heading, 1),
+					if props.SubText then label("SubTitle", props.SubText, 13, 16, Theme.Fonts.Body, 2) else nil,
+				} :: { any },
 			}
 		)
+	end
+
+	-- Hover brightens the skin a little; touch screens never see it
+	local hoverTint = scope:Spring(
+		scope:Computed(function(use)
+			return if use(isHovered) and not use(disabledState) then Color3.new(1, 1, 1) else Color3.fromHex("#e6e0dc")
+		end),
+		28,
+		1
+	)
+	local skin = UiSkin.FrameProps(scope, frameName)
+	skin.Name = "Skin"
+	skin.Size = UDim2.fromScale(1, 1)
+	skin.ZIndex = 0
+	local skinClass = "Frame"
+	if UiSkin.HasImage("ui_kit") then
+		skinClass = "ImageLabel"
+		skin.ImageColor3 = hoverTint
+	else
+		skin.BackgroundColor3 = scope:Computed(function(use)
+			local name = string.gsub(use(frameName), "_down$", "")
+			return UiSkin.GetFlatStyle(name).bg
+		end)
+		skin[Fusion.Children] = scope:New "UIStroke" {
+			Thickness = Theme.Layout.BorderThickness,
+			Color = Theme.Colors.BorderDark,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		}
 	end
 
 	return scope:New "TextButton" {
@@ -182,7 +209,7 @@ local function PixelButton(scope: Scope, props: PixelButtonProps): TextButton
 		AnchorPoint = props.AnchorPoint or Vector2.new(0, 0),
 		LayoutOrder = props.LayoutOrder or 0,
 		ZIndex = props.ZIndex or 2,
-		BackgroundColor3 = scope:Spring(targetBg, 28, 1),
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		AutoButtonColor = false,
 		Text = "",
@@ -221,45 +248,18 @@ local function PixelButton(scope: Scope, props: PixelButtonProps): TextButton
 			scope:New "UISizeConstraint" {
 				MinSize = Vector2.new(minH, minH),
 			},
-			scope:New "UIStroke" {
-				Thickness = Theme.Layout.BorderThickness,
-				Color = targetBorder,
-				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-			},
-			-- Inner pixel bevel highlight along top edge
-			scope:New "Frame" {
-				Name = "TopRim",
-				Size = UDim2.new(1, 0, 0, 2),
-				BackgroundColor3 = Color3.new(1, 1, 1),
-				BackgroundTransparency = 0.78,
-				BorderSizePixel = 0,
-			},
+			scope:New(skinClass)(skin),
 			scope:New "Frame" {
 				Name = "Content",
 				Size = UDim2.fromScale(1, 1),
 				BackgroundTransparency = 1,
-				[Fusion.Children] = {
-					scope:New "UIPadding" {
-						PaddingLeft = UDim.new(0, 12),
-						PaddingRight = UDim.new(0, 12),
-						PaddingTop = UDim.new(0, 4),
-						PaddingBottom = UDim.new(0, 4),
-					},
-					scope:New "UIListLayout" {
-						FillDirection = Enum.FillDirection.Vertical,
-						HorizontalAlignment = Enum.HorizontalAlignment.Center,
-						VerticalAlignment = Enum.VerticalAlignment.Center,
-						SortOrder = Enum.SortOrder.LayoutOrder,
-						Padding = UDim.new(0, 2),
-					},
-					labelChildren,
-				},
+				[Fusion.Children] = content,
 			},
 			-- Optional notification dot (e.g. when player can afford a locked hero)
 			scope:New "Frame" {
 				Name = "BadgeDot",
 				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.new(1, -6, 0, 6),
+				Position = UDim2.new(1, 2, 0, -2),
 				Size = UDim2.fromOffset(10, 10),
 				BackgroundColor3 = Theme.Colors.AccentGold,
 				BorderSizePixel = 0,

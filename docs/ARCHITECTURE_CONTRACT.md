@@ -46,7 +46,8 @@ tactical hero/
     │   └── Shared/
     │       ├── Types.luau              # Type definitions กลางทั้งโปรเจกต์
     │       ├── Config/
-    │       │   ├── Theme.luau          # สี, ฟอนต์, 9-Slice, ค่า Scale 480x224 / 288x200
+    │       │   ├── Theme.luau          # สี, ฟอนต์, ค่า Scale 480x224 / 288x200
+    │       │   ├── UiSheet.luau        # ตำแหน่งกรอบ ไอคอน และสมุดสกิลในชีต UI
     │       │   ├── AssetRegistry.luau  # ศูนย์รวม rbxassetid + Spec Spritesheet ทั้งเกม
     │       │   ├── Map01Assets.luau    # ขนาดภาพและพิกัด Atlas ของฉากแมพ 1 (ไม่เก็บ ID)
     │       │   ├── Localization.luau   # พจนานุกรม TH / EN + ฟังก์ชันแปล
@@ -82,6 +83,9 @@ tactical hero/
     │           ├── Components/
     │           │   ├── PixelPanel.luau
     │           │   ├── PixelButton.luau
+    │           │   ├── UiSkin.luau         # วางชิ้นภาพจาก UiSheet ลงบน GuiObject (มีสีสำรองเมื่อยังไม่มีภาพ)
+    │           │   ├── PixelDialog.luau    # หน้าต่างกระดาษพร้อมริบบิ้นและปุ่มปิด
+    │           │   ├── PixelIcon / PixelText / PixelBar / Ribbon / ResourcePill / SceneBackdrop
     │           │   ├── TopBar.luau
     │           │   ├── PatternGrid.luau
     │           │   ├── SpritePreview.luau  # Wrapper เชื่อม SpritePlayer เข้ากับ Fusion
@@ -276,6 +280,7 @@ export type ActiveRunSnapshot = {
     phase: RunPhase,
     currentNodeId: string,
     clearedNodeIds: { string },
+    standingNodeId: string?,        -- ด่านที่ผ่านแล้วซึ่งทีมยืนอยู่ (nil = ด่านล่าสุดที่ผ่าน)
     runGold: number,                -- เริ่มที่ 10
     supplyCap: number,              -- เริ่มที่ 5
     team: { RunHeroInstance },      -- สูงสุด 8 ตัว
@@ -377,6 +382,7 @@ Client **ห้าม** ยิง RemoteEvent/RemoteFunction กระจาย�
 
 ### 5.2 เมธอดสำหรับ Milestone 2–4 (Run Loop — จอง Signature ไว้ล่วงหน้า)
 - `SelectMapNode(nodeId: string)` — ตรวจว่าโหนดเชื่อมต่อจากตำแหน่งปัจจุบันจริง
+- `WalkToClearedNode(nodeId: string)` — เดินกลับไปยืนที่โหนดที่ผ่านแล้ว ไม่เริ่มไฟต์และไม่ให้รางวัลซ้ำ ใช้ไม่ได้ระหว่างไฟต์ที่ยังไม่จบ
 - `EquipSkill(heroInstanceId, skillId, slotType)` / `UnequipSkill(...)` — ตรวจเฉพาะนอกไฟต์, ห้ามชื่อซ้ำ, ถอดสกิลเปิดช่องแล้วคืนสกิลในช่องที่ปิดเข้า `skillBag` อัตโนมัติ
 - `SubmitBattlePlacement(placements: { CombatPlacement })` — ตรวจเสบียง (`supplyUsed <= supplyCap`), พิกัด `0..6`, คำนวณไฟต์, เซฟผล, คืน `CombatReplayLog`
 - `CompleteBattle()` — เรียกหลังดูไฟต์จบ: ถ้าชนะ บวกเงินและ EXP, เก็บเลือดที่เหลือ, ฮีโร่ที่ล้มกลับมาด้วยเลือด 25% แล้วกลับแผนที่ ระหว่าง phase `battle_resolved` ห้าม `ReturnToMap` / `SelectMapNode` และถ้าออกกลางไฟต์ `ResumeRun` จะเล่น `replayLog` เดิม

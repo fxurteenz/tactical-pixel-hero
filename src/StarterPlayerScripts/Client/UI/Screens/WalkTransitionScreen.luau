@@ -15,6 +15,7 @@ local BattleStageView = require(ClientRoot.Engine2D.BattleStageView)
 local UIRoot = script.Parent.Parent
 local AppState = require(UIRoot.AppState)
 local PixelPanel = require(UIRoot.Components.PixelPanel)
+local Ribbon = require(UIRoot.Components.Ribbon)
 
 type Scope = Fusion.Scope<typeof(Fusion)>
 type AppStateInstance = AppState.AppStateInstance
@@ -77,26 +78,15 @@ local function WalkTransitionScreen(scope: Scope, params: WalkTransitionParams):
 				[Fusion.OnEvent "Activated"] = completeOnce,
 			},
 			-- Top Stage Announcement Banner
-			PixelPanel(scope, {
+			Ribbon(scope, {
 				Name = "StageBanner",
+				Text = bannerText,
+				Color = if stageDef.isBossStage then "red" else "brown",
 				AnchorPoint = Vector2.new(0.5, 0),
-				Position = UDim2.new(0.5, 0, 0, 18),
-				Size = UDim2.fromOffset(420, 46),
-				BackgroundColor3 = Theme.Colors.BackdropDark,
-				BackgroundTransparency = 0.15,
-				BorderColor3 = if stageDef.isBossStage then Theme.Colors.Danger else Theme.Colors.AccentGold,
-				Padding = 8,
-				ZIndex = 5,
-				Children = {
-					scope:New "TextLabel" {
-						Size = UDim2.fromScale(1, 1),
-						BackgroundTransparency = 1,
-						FontFace = Theme.Fonts.Title,
-						Text = bannerText,
-						TextColor3 = if stageDef.isBossStage then Theme.Colors.Danger else Theme.Colors.AccentGold,
-						TextSize = 18,
-					},
-				},
+				Position = UDim2.new(0.5, 0, 0, 14),
+				Size = UDim2.new(1, -32, 0, 52),
+				MaxWidth = 460,
+				TextSize = 19,
 			}),
 			-- Bottom-right Skip Hint Pill
 			PixelPanel(scope, {

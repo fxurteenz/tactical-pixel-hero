@@ -1,45 +1,51 @@
 --!strict
--- Reusable Pixel Art Wireframe Panel (sharp pixel borders, optional 9-Slice upgrade via Theme.NineSlice).
+-- Reusable framed panel. `Frame` picks the kit piece: dark (default) for bars and tooltips,
+-- panel / panel_plain / card / inset / slot for parchment windows and what sits on them.
+-- Falls back to a flat bordered box while the UI sheets have no image id.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Fusion = require(ReplicatedStorage.Packages.Fusion)
+local AssetRegistry = require(ReplicatedStorage.Shared.Config.AssetRegistry)
 local Theme = require(ReplicatedStorage.Shared.Config.Theme)
+
+local UiSkin = require(script.Parent.UiSkin)
 
 type Scope = Fusion.Scope<typeof(Fusion)>
 type UsedAs<T> = Fusion.UsedAs<T>
 
 export type PixelPanelProps = {
 	Name: string?,
+	Frame: UsedAs<string>?, -- key of UiSheet.Frames
 	Size: UsedAs<UDim2>?,
 	Position: UsedAs<UDim2>?,
 	AnchorPoint: UsedAs<Vector2>?,
 	LayoutOrder: UsedAs<number>?,
 	ZIndex: UsedAs<number>?,
-	BackgroundColor3: UsedAs<Color3>?,
-	BackgroundTransparency: UsedAs<number>?,
-	BorderColor3: UsedAs<Color3>?,
+	BackgroundColor3: UsedAs<Color3>?, -- flat fallback only
+	BackgroundTransparency: UsedAs<number>?, -- flat fallback only
+	BorderColor3: UsedAs<Color3>?, -- flat fallback only
 	Padding: number?,
 	ClipsDescendants: boolean?,
 	Visible: UsedAs<boolean>?,
-	Children: Fusion.Child?,
+	Children: Fusion.Child?, -- laid out inside the padding
+	Overlay: Fusion.Child?, -- laid out against the outer edge: ribbons, close buttons, size constraints
 }
+
+local PAPER_FRAMES = { panel = true, panel_plain = true, book = true }
+local PAPER_TILE = 96
+local PAPER_INSET = 22
 
 local function PixelPanel(scope: Scope, props: PixelPanelProps): GuiObject
 	local pad = if props.Padding ~= nil then props.Padding else Theme.Layout.PixelPadding
-	local useNineSlice = (Theme.NineSlice.PanelImageId ~= "")
+	local frameName: UsedAs<string> = props.Frame or "dark"
+	local hasImage = UiSkin.HasImage("ui_kit")
+	local paperId = AssetRegistry.getImageId("ui_paper")
 
-	local innerChildren: { any } = {
-		scope:New "UIStroke" {
-			Thickness = Theme.Layout.BorderThickness,
-			Color = props.BorderColor3 or Theme.Colors.BorderDefault,
-			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		},
-	}
-
+	local contentChildren: { any } = {}
 	if pad > 0 then
 		table.insert(
-			innerChildren,
+			contentChildren,
 			scope:New "UIPadding" {
 				PaddingTop = UDim.new(0, pad),
 				PaddingBottom = UDim.new(0, pad),
@@ -48,45 +54,69 @@ local function PixelPanel(scope: Scope, props: PixelPanelProps): GuiObject
 			}
 		)
 	end
-
 	if props.Children ~= nil then
-		table.insert(innerChildren, props.Children)
+		table.insert(contentChildren, props.Children)
 	end
 
-	if useNineSlice then
-		return scope:New "ImageLabel" {
-			Name = props.Name or "PixelPanel",
-			Size = props.Size or UDim2.fromScale(1, 1),
-			Position = props.Position or UDim2.fromScale(0, 0),
-			AnchorPoint = props.AnchorPoint or Vector2.new(0, 0),
-			LayoutOrder = props.LayoutOrder or 0,
-			ZIndex = props.ZIndex or 1,
+	local children: { any } = {
+		scope:New "Frame" {
+			Name = "Content",
+			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
-			Image = Theme.NineSlice.PanelImageId,
-			ImageColor3 = props.BackgroundColor3 or Color3.new(1, 1, 1),
-			ScaleType = Enum.ScaleType.Slice,
-			SliceCenter = Theme.NineSlice.PanelSliceCenter,
-			ResampleMode = Enum.ResamplerMode.Pixelated,
-			ClipsDescendants = props.ClipsDescendants or false,
-			Visible = if props.Visible ~= nil then props.Visible else true,
-			[Fusion.Children] = innerChildren,
-		}
+			ZIndex = 1,
+			[Fusion.Children] = contentChildren,
+		},
+	}
+	if props.Overlay ~= nil then
+		table.insert(children, props.Overlay)
+	end
+	if hasImage and paperId ~= "" and type(frameName) == "string" and PAPER_FRAMES[frameName] then
+		table.insert(
+			children,
+			scope:New "ImageLabel" {
+				Name = "PaperGrain",
+				Position = UDim2.fromOffset(PAPER_INSET, PAPER_INSET),
+				Size = UDim2.new(1, -2 * PAPER_INSET, 1, -2 * PAPER_INSET),
+				BackgroundTransparency = 1,
+				Image = paperId,
+				ScaleType = Enum.ScaleType.Tile,
+				TileSize = UDim2.fromOffset(PAPER_TILE * Theme.UiPixelScale, PAPER_TILE * Theme.UiPixelScale),
+				ResampleMode = Enum.ResamplerMode.Pixelated,
+				ZIndex = 0,
+			}
+		)
 	end
 
-	return scope:New "Frame" {
-		Name = props.Name or "PixelPanel",
-		Size = props.Size or UDim2.fromScale(1, 1),
-		Position = props.Position or UDim2.fromScale(0, 0),
-		AnchorPoint = props.AnchorPoint or Vector2.new(0, 0),
-		LayoutOrder = props.LayoutOrder or 0,
-		ZIndex = props.ZIndex or 1,
-		BackgroundColor3 = props.BackgroundColor3 or Theme.Colors.PanelBg,
-		BackgroundTransparency = props.BackgroundTransparency or 0,
-		BorderSizePixel = 0,
-		ClipsDescendants = props.ClipsDescendants or false,
-		Visible = if props.Visible ~= nil then props.Visible else true,
-		[Fusion.Children] = innerChildren,
-	}
+	local panel = UiSkin.FrameProps(scope, frameName)
+	panel.Name = props.Name or "PixelPanel"
+	panel.Size = props.Size or UDim2.fromScale(1, 1)
+	panel.Position = props.Position or UDim2.fromScale(0, 0)
+	panel.AnchorPoint = props.AnchorPoint or Vector2.new(0, 0)
+	panel.LayoutOrder = props.LayoutOrder or 0
+	panel.ZIndex = props.ZIndex or 1
+	panel.ClipsDescendants = props.ClipsDescendants or false
+	panel.Visible = if props.Visible ~= nil then props.Visible else true
+	panel[Fusion.Children] = children
+
+	if hasImage then
+		return scope:New "ImageLabel"(panel) :: GuiObject
+	end
+
+	if props.BackgroundColor3 ~= nil then
+		panel.BackgroundColor3 = props.BackgroundColor3
+	end
+	panel.BackgroundTransparency = props.BackgroundTransparency or 0
+	table.insert(
+		children,
+		scope:New "UIStroke" {
+			Thickness = Theme.Layout.BorderThickness,
+			Color = props.BorderColor3 or scope:Computed(function(use)
+				return UiSkin.GetFlatStyle(use(frameName)).border
+			end),
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		}
+	)
+	return scope:New "Frame"(panel) :: GuiObject
 end
 
 return PixelPanel
