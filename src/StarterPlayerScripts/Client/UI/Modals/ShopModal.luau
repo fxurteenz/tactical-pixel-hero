@@ -172,7 +172,7 @@ local function ShopModal(scope: Scope, params: ShopModalParams, closeSelf: () ->
 					Frame = "slot",
 					AnchorPoint = Vector2.new(0.5, 0),
 					Position = UDim2.fromScale(0.5, 0),
-					Size = UDim2.fromOffset(68, 68),
+					Size = UDim2.fromOffset(58, 58),
 					Padding = 0,
 					Children = PixelIcon(scope, {
 						SkillId = skill.id,
@@ -182,29 +182,22 @@ local function ShopModal(scope: Scope, params: ShopModalParams, closeSelf: () ->
 				}),
 				PixelText(scope, {
 					Name = "SkillName",
-					Position = UDim2.fromOffset(0, 70),
-					Size = UDim2.new(1, 0, 0, 20),
+					Position = UDim2.fromOffset(0, 60),
+					Size = UDim2.new(1, 0, 0, 22),
 					FontFace = Theme.Fonts.Heading,
 					Text = scope:Computed(function(use): string
 						return if use(state.Language) == "en" then skill.nameEn else skill.nameTh
 					end),
-					TextSize = 15,
+					TextColor3 = Theme.RarityInk[skill.rarity], -- the name carries the rarity colour, leaving room for larger text
+					TextSize = 17,
 					TextTruncate = Enum.TextTruncate.AtEnd,
 				}),
 				PixelText(scope, {
-					Name = "Rarity",
-					Position = UDim2.fromOffset(0, 89),
-					Size = UDim2.new(1, 0, 0, 16),
-					Text = state:Text(scope, "rarity_" .. skill.rarity),
-					TextColor3 = Theme.RarityInk[skill.rarity],
-					TextSize = 13,
-				}),
-				PixelText(scope, {
 					Name = "Benefit",
-					Position = UDim2.fromOffset(0, 106),
-					Size = UDim2.new(1, 0, 0, 50),
+					Position = UDim2.fromOffset(-4, 82),
+					Size = UDim2.new(1, 8, 0, 74),
 					Text = skill.benefitTh,
-					TextSize = 12,
+					TextSize = 15,
 					TextWrapped = true,
 					TextYAlignment = Enum.TextYAlignment.Top,
 					TextTruncate = Enum.TextTruncate.AtEnd,
@@ -284,7 +277,7 @@ local function ShopModal(scope: Scope, params: ShopModalParams, closeSelf: () ->
 					Size = UDim2.new(1, -172, 0, 24),
 					FontFace = Theme.Fonts.Heading,
 					Text = state:Text(scope, "runshop_" .. itemType),
-					TextSize = 16,
+					TextSize = 18,
 					TextXAlignment = Enum.TextXAlignment.Left,
 				}),
 				PixelText(scope, {
@@ -295,7 +288,7 @@ local function ShopModal(scope: Scope, params: ShopModalParams, closeSelf: () ->
 						return goods.descParams or {}
 					end),
 					TextColor3 = Theme.Colors.InkSoft,
-					TextSize = 13,
+					TextSize = 16,
 					TextXAlignment = Enum.TextXAlignment.Left,
 				}),
 				priceButton(scope, "Buy_" .. itemType, function(use)
@@ -339,7 +332,7 @@ local function ShopModal(scope: Scope, params: ShopModalParams, closeSelf: () ->
 				Size = UDim2.new(1, -230, 0, 24),
 				FontFace = Theme.Fonts.Heading,
 				Text = state:Text(scope, "runshop_hero_roll"),
-				TextSize = 16,
+				TextSize = 18,
 				TextXAlignment = Enum.TextXAlignment.Left,
 			}),
 			PixelText(scope, {
@@ -351,7 +344,7 @@ local function ShopModal(scope: Scope, params: ShopModalParams, closeSelf: () ->
 					return Localization.t(use(state.Language), key)
 				end),
 				TextColor3 = Theme.Colors.InkSoft,
-				TextSize = 13,
+				TextSize = 16,
 				TextXAlignment = Enum.TextXAlignment.Left,
 			}),
 			priceButton(scope, "Buy_hero_roll", function(use)
@@ -409,7 +402,7 @@ local function ShopModal(scope: Scope, params: ShopModalParams, closeSelf: () ->
 					Size = UDim2.new(1, 0, 0, 22),
 					FontFace = Theme.Fonts.Heading,
 					Text = state:Text(cardScope, def.nameKey),
-					TextSize = 15,
+					TextSize = 17,
 					TextTruncate = Enum.TextTruncate.AtEnd,
 				}),
 				PixelText(cardScope, {
@@ -418,7 +411,7 @@ local function ShopModal(scope: Scope, params: ShopModalParams, closeSelf: () ->
 					Size = UDim2.new(1, 0, 0, 20),
 					Text = detail,
 					TextColor3 = Theme.Colors.InkSoft,
-					TextSize = 13,
+					TextSize = 16,
 				}),
 			},
 			Overlay = PixelButton(cardScope, {
@@ -546,7 +539,7 @@ local function ShopModal(scope: Scope, params: ShopModalParams, closeSelf: () ->
 						Size = UDim2.fromOffset(3 * CARD_WIDTH + 2 * CARD_GAP - 204, HEADER_HEIGHT - 4),
 						Text = state:Text(scope, "runshop_lock_hint"),
 						TextColor3 = Theme.Colors.InkSoft,
-						TextSize = 12,
+						TextSize = 15,
 						TextXAlignment = Enum.TextXAlignment.Right,
 					}),
 					skillCard(1),
