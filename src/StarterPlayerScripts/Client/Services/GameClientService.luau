@@ -156,7 +156,7 @@ function GameClientService.GetHeroMaxNormalSlots(inst: RunHeroInstance): number
 end
 
 function GameClientService.ComputeAbandonReward(run: ActiveRunSnapshot): number
-	local clearedStages = #run.clearedNodeIds
+	local clearedStages = MapGenerator.getFurthestStage(MapGenerator.generateMap1(run.seed), run)
 	local bossesCleared = 0
 	if clearedStages >= 8 then
 		bossesCleared += 1
@@ -344,10 +344,9 @@ local function markCurrentNodeCleared(run: ActiveRunSnapshot)
 	if not table.find(run.clearedNodeIds, run.currentNodeId) then
 		table.insert(run.clearedNodeIds, run.currentNodeId)
 	end
-	local clearedCount = #run.clearedNodeIds
-	if clearedCount > _mockProfile.bestStage then
-		_mockProfile.bestStage = clearedCount
-	end
+	run.standingNodeId = run.currentNodeId
+	local furthest = MapGenerator.getFurthestStage(MapGenerator.generateMap1(run.seed), run)
+	_mockProfile.bestStage = math.max(_mockProfile.bestStage, furthest)
 	run.phase = "map"
 	run.pendingBattle = nil
 end
@@ -395,6 +394,31 @@ function GameClientService.SelectMapNode(nodeId: string): ApiResult<{ node: MapN
 			node = deepCopy(node),
 			profile = deepCopy(_mockProfile),
 		},
+	}
+end
+
+-- Walks back (or forward again) to any cleared node, so another lane can be taken from there.
+-- Cleared nodes are never played again and never pay again.
+function GameClientService.WalkToClearedNode(nodeId: string): ApiResult<{ profile: PlayerProfile }>
+	local run = _mockProfile.activeRun
+	if not run then
+		return { ok = false, errorCode = "NO_ACTIVE_RUN" }
+	end
+	if run.phase == "battle_resolved" then
+		return { ok = false, errorCode = "IN_COMBAT" }
+	end
+	local node = MapGenerator.generateMap1(run.seed).nodesById[nodeId]
+	if not node or not table.find(run.clearedNodeIds, nodeId) then
+		return { ok = false, errorCode = "NODE_NOT_CLEARED" }
+	end
+	run.standingNodeId = node.id
+	run.currentNodeId = node.id
+	run.stageNumber = node.stage
+	run.phase = "map"
+	run.pendingBattle = nil
+	return {
+		ok = true,
+		data = { profile = deepCopy(_mockProfile) },
 	}
 end
 
