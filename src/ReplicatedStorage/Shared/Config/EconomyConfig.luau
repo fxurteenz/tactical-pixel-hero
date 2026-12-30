@@ -35,6 +35,16 @@ local EconomyConfig = {
 	CombatTimeLimitSeconds = 60,
 	FallenHeroReturnHpRatio = 0.25, -- share of max HP a fallen hero returns with after a won fight
 
+	-- Run shop: opens after every won fight and at shop nodes. Paid with run gold only.
+	ShopSkillCount = 3,
+	ShopTeamHealCost = 7,
+	ShopTeamHealRatio = 0.4,
+	ShopFullHealCost = 4,
+	ShopSupplyCost = 6,
+	ShopHeroRollCost = 10,
+	ShopHeroRollChoices = 3,
+	ShopRarityWeights = { common = 50, rare = 30, epic = 15, legendary = 5 },
+
 	-- Skill Slot Limits
 	BaseSkillSlots = 2,
 	MaxExpanderSkillSlots = 2,

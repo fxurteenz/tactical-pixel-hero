@@ -63,6 +63,11 @@ export type AppStateInstance = {
 	UnequipSkill: (self: AppStateInstance, heroInstanceId: string, skillId: string, isExpander: boolean) -> (boolean, { string }?),
 	RestAtCamp: (self: AppStateInstance) -> boolean,
 	ResolveMockNonCombatNode: (self: AppStateInstance, grantType: "skill" | "gold") -> boolean,
+	BuyShopOffer: (self: AppStateInstance, offerId: string, targetInstanceId: string?) -> (boolean, string?),
+	PickRolledHero: (self: AppStateInstance, heroId: string) -> (boolean, string?),
+	ToggleShopLock: (self: AppStateInstance, offerId: string) -> (boolean, string?),
+	LeaveShop: (self: AppStateInstance) -> (boolean, string?),
+	ResolveRecruitEvent: (self: AppStateInstance, accept: boolean) -> (boolean, string?),
 	SubmitBattlePlacement: (self: AppStateInstance, placements: { CombatPlacement }) -> (CombatReplayLog?, string?),
 	CompleteBattle: (self: AppStateInstance) -> (boolean, string?),
 	RetryAfterDefeat: (self: AppStateInstance, currency: "permanent_gold" | "robux") -> (boolean, string?),
@@ -309,6 +314,37 @@ function AppState:ResolveMockNonCombatNode(grantType: "skill" | "gold"): boolean
 		return true
 	end
 	return false
+end
+
+-- Shows the service's new profile, or plays the error sound
+function AppState:_applyResult(res: Types.ApiResult<{ profile: PlayerProfile }>, sfx: any): (boolean, string?)
+	if res.ok and res.data then
+		self:_applyProfile(res.data.profile)
+		AudioService.playSfx(sfx)
+		return true, nil
+	end
+	AudioService.playSfx("error")
+	return false, res.errorCode
+end
+
+function AppState:BuyShopOffer(offerId: string, targetInstanceId: string?): (boolean, string?)
+	return self:_applyResult(GameClientService.BuyShopOffer(offerId, targetInstanceId), "unlock")
+end
+
+function AppState:PickRolledHero(heroId: string): (boolean, string?)
+	return self:_applyResult(GameClientService.PickRolledHero(heroId), "unlock")
+end
+
+function AppState:ToggleShopLock(offerId: string): (boolean, string?)
+	return self:_applyResult(GameClientService.ToggleShopLock(offerId), "click")
+end
+
+function AppState:LeaveShop(): (boolean, string?)
+	return self:_applyResult(GameClientService.LeaveShop(), "confirm")
+end
+
+function AppState:ResolveRecruitEvent(accept: boolean): (boolean, string?)
+	return self:_applyResult(GameClientService.ResolveRecruitEvent(accept), if accept then "unlock" else "click")
 end
 
 function AppState:SubmitBattlePlacement(placements: { CombatPlacement }): (CombatReplayLog?, string?)

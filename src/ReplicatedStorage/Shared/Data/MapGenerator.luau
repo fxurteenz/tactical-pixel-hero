@@ -21,6 +21,9 @@ local Y_BOTTOM = 160
 
 local function pickBranchKind(rng: Random, stage: number, lane: number): MapNodeKind
 	-- Guarantee balanced tactical choices across the 15-stage Map 1 run
+	if stage == 2 then
+		return "event" -- a second hero on either lane: stages 3 and up are tuned for a team
+	end
 	if stage == 4 or stage == 11 then
 		return if lane == -1 then "shop" else "fight"
 	end

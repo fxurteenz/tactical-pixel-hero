@@ -285,6 +285,9 @@ export type ActiveRunSnapshot = {
     supplyCap: number,              -- เริ่มที่ 5
     team: { RunHeroInstance },      -- สูงสุด 8 ตัว
     skillBag: { string },           -- สกิลติดตัวในกระเป๋า (ไม่ได้สวมใส่)
+    shopHeroRoll: { string }?,      -- ฮีโร่ที่สุ่มได้และรอผู้เล่นเลือก (จ่ายเงินแล้ว)
+    recruitOffer: { nodeId: string, eventId: string, heroId: string }?, -- ผู้กล้าที่รออยู่ในอีเวนต์ปัจจุบัน
+    metEventIds: { string }?,
     shopOffers: { ShopOffer }?,     -- เซฟไว้กันออกเกมมาสุ่มใหม่
     pendingBattle: {
         stageSeed: number,
@@ -382,6 +385,8 @@ Client **ห้าม** ยิง RemoteEvent/RemoteFunction กระจาย�
 
 ### 5.2 เมธอดสำหรับ Milestone 2–4 (Run Loop — จอง Signature ไว้ล่วงหน้า)
 - `SelectMapNode(nodeId: string)` — ตรวจว่าโหนดเชื่อมต่อจากตำแหน่งปัจจุบันจริง
+- `BuyShopOffer(offerId, targetInstanceId?)`, `PickRolledHero(heroId)`, `ToggleShopLock(offerId)`, `LeaveShop()` — ร้านค้าในรอบ ใช้ได้เมื่อ `phase = "shop"` ของในร้านสุ่มจาก `run.seed` กับจุดบนแผนที่ เข้าใหม่จึงไม่เปลี่ยน
+- `ResolveRecruitEvent(accept: boolean)` — จ่ายแล้วรับฮีโร่เข้าทีม หรือเดินผ่าน ทั้งสองทางถือว่าผ่านด่าน
 - `WalkToClearedNode(nodeId: string)` — เดินกลับไปยืนที่โหนดที่ผ่านแล้ว ไม่เริ่มไฟต์และไม่ให้รางวัลซ้ำ ใช้ไม่ได้ระหว่างไฟต์ที่ยังไม่จบ
 - `EquipSkill(heroInstanceId, skillId, slotType)` / `UnequipSkill(...)` — ตรวจเฉพาะนอกไฟต์, ห้ามชื่อซ้ำ, ถอดสกิลเปิดช่องแล้วคืนสกิลในช่องที่ปิดเข้า `skillBag` อัตโนมัติ
 - `SubmitBattlePlacement(placements: { CombatPlacement })` — ตรวจเสบียง (`supplyUsed <= supplyCap`), พิกัด `0..6`, คำนวณไฟต์, เซฟผล, คืน `CombatReplayLog`
