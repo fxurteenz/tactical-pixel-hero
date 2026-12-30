@@ -70,6 +70,7 @@ tactical hero/
     │       ├── Engine2D/
     │       │   ├── StageScaler.luau        # คำนวณ scale = min(W/288, H/200) และพิกัดตาราง 18x18
     │       │   ├── SpritePlayer.luau       # เล่น Spritesheet 60 FPS + Flip + Wireframe Fallback
+    │       │   ├── UnitStatusBar.luau      # หลอดเลือด + แสตคอัลติเหนือหัวยูนิตในไฟต์
     │       │   ├── ScreenManager.luau      # State Machine สลับ Screen, Modal Stack, Transition
     │       │   └── ObjectPool.luau         # พูลรีไซเคิล VFX / หยดเลือด / ตัวเลขดาเมจ (M2+)
     │       └── UI/
