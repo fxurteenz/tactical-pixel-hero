@@ -33,6 +33,7 @@ local EconomyConfig = {
 	MaxHeroLevel = 10,
 	MaxStages = 50,
 	CombatTimeLimitSeconds = 60,
+	FallenHeroReturnHpRatio = 0.25, -- share of max HP a fallen hero returns with after a won fight
 
 	-- Skill Slot Limits
 	BaseSkillSlots = 2,

@@ -68,7 +68,16 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 	-- Auto-deploy starter hero #1 at (col=5, row=3) so player sees immediate tactical preview
 	local initialPlacements: { CombatPlacement } = {}
 	local runInit = Fusion.peek(state.ActiveRun)
-	if runInit and runInit.team[1] then
+	local lastPlacements = if runInit and runInit.pendingBattle then runInit.pendingBattle.placements else nil
+	if runInit and lastPlacements then
+		-- Retrying after a defeat: start from the placement that lost
+		for _, inst in ipairs(runInit.team) do
+			local cell = lastPlacements[inst.instanceId]
+			if cell then
+				table.insert(initialPlacements, { instanceId = inst.instanceId, col = cell.col, row = cell.row })
+			end
+		end
+	elseif runInit and runInit.team[1] then
 		table.insert(initialPlacements, {
 			instanceId = runInit.team[1].instanceId,
 			col = 5,

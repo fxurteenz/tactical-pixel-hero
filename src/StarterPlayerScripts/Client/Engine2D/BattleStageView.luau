@@ -274,19 +274,9 @@ end
 -- 2. Battle Prep 15x7 Stage Renderer (480x224, Grid 18x18 @ 105, 46)
 -- =========================================================================
 
-function BattleStageView.MountBattlePrepStage(
-	stageScaler: StageScalerInstance,
-	stageDef: StageDef,
-	callbacks: BattlePrepCallbacks
-): BattlePrepStageHandle
+-- Ground, edges and boss crater, shared by BattlePrep and the fight replay
+local function mountField(container: Frame, stageDef: StageDef)
 	local palette = ZONE_WIREFRAME_COLORS[stageDef.sceneKey] or ZONE_WIREFRAME_COLORS.m01a_forest
-	local container = Instance.new("Frame")
-	container.Name = "BattlePrepStage"
-	container.Size = UDim2.fromScale(1, 1)
-	container.BackgroundTransparency = 1
-	container.ClipsDescendants = true
-	container.ZIndex = 10
-	container.Parent = stageScaler.StageRoot
 
 	-- 1. Ground Layer (ZIndex 10)
 	local groundKey = stageDef.bossGroundKey or (stageDef.sceneKey .. "_battle_ground")
@@ -368,6 +358,25 @@ function BattleStageView.MountBattlePrepStage(
 		ef.Active = false
 		ef.Parent = container
 	end
+end
+
+BattleStageView.MountField = mountField
+
+function BattleStageView.MountBattlePrepStage(
+	stageScaler: StageScalerInstance,
+	stageDef: StageDef,
+	callbacks: BattlePrepCallbacks
+): BattlePrepStageHandle
+	local palette = ZONE_WIREFRAME_COLORS[stageDef.sceneKey] or ZONE_WIREFRAME_COLORS.m01a_forest
+	local container = Instance.new("Frame")
+	container.Name = "BattlePrepStage"
+	container.Size = UDim2.fromScale(1, 1)
+	container.BackgroundTransparency = 1
+	container.ClipsDescendants = true
+	container.ZIndex = 10
+	container.Parent = stageScaler.StageRoot
+
+	mountField(container, stageDef)
 
 	-- 3. Grid Layer (15x7 @ 105, 46, cell 18x18, ZIndex 30)
 	local gridCellsImageId = AssetRegistry.getImageId("ui_grid_cells")

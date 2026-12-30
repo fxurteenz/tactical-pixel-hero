@@ -15,6 +15,8 @@ type SpriteSheetSpec = Types.SpriteSheetSpec
 
 export type SpritePlayerInstance = {
 	Play: (self: SpritePlayerInstance, animName: AnimName, onComplete: (() -> ())?) -> (),
+	ShowFrame: (self: SpritePlayerInstance, animName: AnimName, frameIndex: number) -> (),
+	SetTint: (self: SpritePlayerInstance, tint: Color3?) -> (),
 	SetFacing: (self: SpritePlayerInstance, facing: Facing) -> (),
 	SetSpeedMultiplier: (self: SpritePlayerInstance, mult: number) -> (),
 	SetScale: (self: SpritePlayerInstance, pixelScale: number) -> (),
@@ -37,6 +39,7 @@ function SpritePlayer.new(parent: GuiObject, spec: SpriteSheetSpec): SpritePlaye
 	self._anim = "Idle" :: AnimName
 	self._frameIndex = 0
 	self._elapsed = 0
+	self._isHeld = false
 	self._speedMult = 1
 	self._scale = 3
 	self._onComplete = nil :: (() -> ())?
@@ -199,7 +202,7 @@ function SpritePlayer:_getCurrentClip(): Types.AnimClipSpec
 end
 
 function SpritePlayer:_step(dt: number)
-	if self._destroyed then
+	if self._destroyed or self._isHeld then
 		return
 	end
 
@@ -323,8 +326,33 @@ function SpritePlayer:Play(animName: AnimName, onComplete: (() -> ())?)
 	self._anim = animName
 	self._frameIndex = 0
 	self._elapsed = 0
+	self._isHeld = false
 	self._onComplete = onComplete
 	self:_applyFrameVisual()
+end
+
+-- Holds one frame (0-based) until the next Play, for callers that run their own timeline
+function SpritePlayer:ShowFrame(animName: AnimName, frameIndex: number)
+	if self._destroyed then
+		return
+	end
+	self._anim = animName
+	self._isHeld = true
+	self._onComplete = nil
+	self._frameIndex = math.clamp(frameIndex, 0, self:_getCurrentClip().frames - 1)
+	self:_applyFrameVisual()
+end
+
+-- Multiplies the sprite colours; nil = normal
+function SpritePlayer:SetTint(tint: Color3?)
+	if self._destroyed then
+		return
+	end
+	if self._image then
+		self._image.ImageColor3 = tint or Color3.new(1, 1, 1)
+	elseif self._wfRig then
+		self._wfRig.BackgroundTransparency = if tint then 0.4 else 0
+	end
 end
 
 function SpritePlayer:SetFacing(facing: Facing)
