@@ -168,10 +168,10 @@ local Images: { [string]: string } = {
 
 -- UI sheets in assets/ui; UiSheet.luau says where each frame, icon and skill book sits
 local UiImages: { [string]: string } = {
-	ui_kit = "",
-	ui_icons = "",
-	ui_skills = "",
-	ui_paper = "",
+	ui_kit = "rbxassetid://136251917653104",
+	ui_icons = "rbxassetid://107022631436550",
+	ui_skills = "rbxassetid://128469887786680",
+	ui_paper = "rbxassetid://139494719326196",
 }
 
 -- All 25 Hero Spritesheets (5 Races x 5 Classes)

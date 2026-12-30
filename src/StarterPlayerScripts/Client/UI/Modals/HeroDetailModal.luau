@@ -146,7 +146,7 @@ local function HeroDetailModal(scope: Scope, params: HeroDetailModalParams, clos
 						FontFace = Theme.Fonts.Body,
 						Text = state:Text(scope, stat.labelKey),
 						TextColor3 = Theme.Colors.InkSoft,
-						TextSize = 12,
+						TextSize = 14,
 						TextXAlignment = Enum.TextXAlignment.Left,
 						TextTruncate = Enum.TextTruncate.AtEnd,
 					},
@@ -163,7 +163,7 @@ local function HeroDetailModal(scope: Scope, params: HeroDetailModalParams, clos
 							return stat.value
 						end),
 						TextColor3 = Theme.Colors.Ink,
-						TextSize = 12,
+						TextSize = 14,
 						TextXAlignment = Enum.TextXAlignment.Right,
 					},
 				},
@@ -252,7 +252,7 @@ local function HeroDetailModal(scope: Scope, params: HeroDetailModalParams, clos
 				Size = UDim2.new(1, 0, 0, 18),
 				Text = raceClassTag,
 				TextColor3 = Theme.Colors.InkSoft,
-				TextSize = 14,
+				TextSize = 16,
 			}),
 			-- Middle Content: Left (Sprite + Anim Controls) | Right (Stats + PatternGrid + Skills)
 			scope:New "Frame" {
@@ -305,7 +305,7 @@ local function HeroDetailModal(scope: Scope, params: HeroDetailModalParams, clos
 										Name = "BtnIdle",
 										Text = state:Text(scope, "hero_anim_idle"),
 										Variant = "ghost",
-										TextSize = 12,
+										TextSize = 14,
 										LayoutOrder = 1,
 										OnClick = function()
 											previewAnim:set("Idle")
@@ -315,7 +315,7 @@ local function HeroDetailModal(scope: Scope, params: HeroDetailModalParams, clos
 										Name = "BtnWalk",
 										Text = state:Text(scope, "hero_anim_walk"),
 										Variant = "ghost",
-										TextSize = 12,
+										TextSize = 14,
 										LayoutOrder = 2,
 										OnClick = function()
 											previewAnim:set("Walk")
@@ -325,7 +325,7 @@ local function HeroDetailModal(scope: Scope, params: HeroDetailModalParams, clos
 										Name = "BtnAttack",
 										Text = state:Text(scope, "hero_anim_attack"),
 										Variant = "secondary",
-										TextSize = 12,
+										TextSize = 14,
 										LayoutOrder = 3,
 										OnClick = function()
 											previewAnim:set("Attack")
@@ -335,7 +335,7 @@ local function HeroDetailModal(scope: Scope, params: HeroDetailModalParams, clos
 										Name = "BtnFlip",
 										Text = state:Text(scope, "hero_anim_flip"),
 										Variant = "secondary",
-										TextSize = 12,
+										TextSize = 14,
 										LayoutOrder = 4,
 										OnClick = function()
 											local cur = Fusion.peek(previewFacing)
@@ -383,7 +383,7 @@ local function HeroDetailModal(scope: Scope, params: HeroDetailModalParams, clos
 										FontFace = Theme.Fonts.Heading,
 										Text = state:Text(scope, "hero_stats_title"),
 										TextColor3 = Theme.Colors.InkSoft,
-										TextSize = 12,
+										TextSize = 14,
 										TextXAlignment = Enum.TextXAlignment.Left,
 										LayoutOrder = 1,
 									},
@@ -401,7 +401,7 @@ local function HeroDetailModal(scope: Scope, params: HeroDetailModalParams, clos
 										FontFace = Theme.Fonts.Heading,
 										Text = state:Text(scope, "hero_pattern_title"),
 										TextColor3 = Theme.Colors.InkSoft,
-										TextSize = 12,
+										TextSize = 14,
 										TextXAlignment = Enum.TextXAlignment.Left,
 										LayoutOrder = 3,
 									},
@@ -417,7 +417,7 @@ local function HeroDetailModal(scope: Scope, params: HeroDetailModalParams, clos
 										FontFace = Theme.Fonts.Body,
 										Text = detailsText,
 										TextColor3 = Theme.Colors.Ink,
-										TextSize = 13,
+										TextSize = 16,
 										TextWrapped = true,
 										TextXAlignment = Enum.TextXAlignment.Left,
 										TextYAlignment = Enum.TextYAlignment.Top,
@@ -450,7 +450,7 @@ local function HeroDetailModal(scope: Scope, params: HeroDetailModalParams, clos
 						FontFace = Theme.Fonts.Mono,
 						Text = runStartHint,
 						TextColor3 = Theme.Colors.InkSoft,
-						TextSize = 11,
+						TextSize = 13,
 						Visible = scope:Computed(function(use)
 							return mode == "starter_select" and use(isUnlocked)
 						end),
