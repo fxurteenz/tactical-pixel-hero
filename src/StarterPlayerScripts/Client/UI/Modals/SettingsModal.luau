@@ -41,8 +41,8 @@ local function buildVolumeRow(
 				Name = "Vol_" .. pctLabel,
 				Text = pctLabel,
 				Variant = scope:Computed(function(use)
-					local cur = use(currentVolume)
-					return if math.abs(cur - vol) < 0.05 then "primary" else "ghost"
+					local nearest = math.round(use(currentVolume) * 4) / 4
+					return if nearest == vol then "primary" else "ghost"
 				end),
 				Size = UDim2.fromOffset(52, 44),
 				TextSize = 12,

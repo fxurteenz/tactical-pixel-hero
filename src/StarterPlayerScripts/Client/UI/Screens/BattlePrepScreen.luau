@@ -537,7 +537,7 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 				PixelText(cardScope, {
 					Name = "Status",
 					Position = UDim2.fromOffset(64, 36),
-					Size = UDim2.new(1, -108, 0, 20),
+					Size = UDim2.new(1, -102, 0, 20),
 					Text = cardScope:Computed(function(u)
 						local badge = if u(isDeployed) then "prep_deployed_badge" else "prep_bench_badge"
 						return string.format("Lv.%d %s", heroInst.level, Localization.t(u(state.Language), badge))
@@ -552,7 +552,7 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 				cardScope:New "TextButton" {
 					Name = "QuickSkillBtn",
 					AnchorPoint = Vector2.new(1, 1),
-					Position = UDim2.new(1, -4, 1, -3),
+					Position = UDim2.new(1, 0, 1, -3),
 					Size = UDim2.fromOffset(40, 26),
 					BackgroundTransparency = 1,
 					Text = "",

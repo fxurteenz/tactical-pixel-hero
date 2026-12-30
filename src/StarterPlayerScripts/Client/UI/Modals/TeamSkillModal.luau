@@ -331,7 +331,7 @@ local function TeamSkillModal(scope: Scope, params: TeamSkillModalParams, closeS
 					Size = UDim2.new(0.5, -30, 1, 0),
 					Text = state:Text(scope, labelKey),
 					TextColor3 = Theme.Colors.InkSoft,
-					TextSize = 15,
+					TextSize = 16,
 					TextXAlignment = Enum.TextXAlignment.Left,
 				}),
 				PixelText(scope, {
@@ -343,7 +343,7 @@ local function TeamSkillModal(scope: Scope, params: TeamSkillModalParams, closeS
 						local hero = use(selectedHeroInst)
 						return if hero then value(use, hero) else "-"
 					end),
-					TextSize = 15,
+					TextSize = 16,
 					TextXAlignment = Enum.TextXAlignment.Right,
 				}),
 			},
@@ -438,7 +438,7 @@ local function TeamSkillModal(scope: Scope, params: TeamSkillModalParams, closeS
 						Size = UDim2.new(1, 0, 0, 20),
 						Text = heroLevelText,
 						TextColor3 = Theme.Colors.InkSoft,
-						TextSize = 14,
+						TextSize = 16,
 						TextXAlignment = Enum.TextXAlignment.Left,
 					}),
 					statRow(1, "heart", "hero_stat_hp", function(_use, hero)
@@ -580,7 +580,7 @@ local function TeamSkillModal(scope: Scope, params: TeamSkillModalParams, closeS
 							local skill = use(shownSkill)
 							return if skill then Theme.RarityLight[skill.rarity] else Theme.Colors.TextMuted
 						end),
-						TextSize = 13,
+						TextSize = 15,
 						TextXAlignment = Enum.TextXAlignment.Right,
 					}),
 					PixelText(scope, {
@@ -599,7 +599,7 @@ local function TeamSkillModal(scope: Scope, params: TeamSkillModalParams, closeS
 							return skill.benefitTh .. (if skill.tradeoffTh then "\n" .. skill.tradeoffTh else "")
 						end),
 						TextColor3 = Theme.Colors.TextPrimary,
-						TextSize = 14,
+						TextSize = 16,
 						TextWrapped = true,
 						TextXAlignment = Enum.TextXAlignment.Left,
 						TextYAlignment = Enum.TextYAlignment.Top,
@@ -713,7 +713,7 @@ local function TeamSkillModal(scope: Scope, params: TeamSkillModalParams, closeS
 						TextColor3 = scope:Computed(function(use)
 							return if use(feedbackIsError) then Theme.Colors.InkDanger else Theme.Colors.InkSoft
 						end),
-						TextSize = 13,
+						TextSize = 15,
 						TextWrapped = true,
 						TextXAlignment = Enum.TextXAlignment.Left,
 						ZIndex = 3,
