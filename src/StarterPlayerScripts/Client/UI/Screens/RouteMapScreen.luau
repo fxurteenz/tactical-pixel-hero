@@ -21,6 +21,7 @@ local AppState = require(UIRoot.AppState)
 local ShortScreen = require(UIRoot.ShortScreen)
 local RunTopBar = require(UIRoot.Components.RunTopBar)
 local PixelPanel = require(UIRoot.Components.PixelPanel)
+local SceneBackdrop = require(UIRoot.Components.SceneBackdrop)
 
 type Scope = Fusion.Scope<typeof(Fusion)>
 type AppStateInstance = AppState.AppStateInstance
@@ -55,6 +56,7 @@ local NODE_KIND_COLORS: { [MapNodeKind]: Color3 } = {
 local MAP_SCALE = 1.65 -- Renders 960x224 at 1584x370px (sharp & comfortable on PC and landscape mobile)
 local MAP_W = math.round(960 * MAP_SCALE)
 local MAP_H = math.round(224 * MAP_SCALE)
+local MAP_FRAME_PADDING = 18
 
 local function RouteMapScreen(scope: Scope, params: RouteMapParams): Frame
 	local state = params.AppState
@@ -69,8 +71,15 @@ local function RouteMapScreen(scope: Scope, params: RouteMapParams): Frame
 	end)
 
 	local isMapCompleted = scope:Computed(function(use)
+		local graph = use(state.CurrentMapGraph)
 		local run = use(state.ActiveRun)
-		return run ~= nil and #run.clearedNodeIds >= 15
+		return graph ~= nil and run ~= nil and MapGenerator.getFurthestStage(graph, run) >= 15
+	end)
+
+	-- Cleared node the team stands on, shown with the "you are here" marker
+	local standingNodeId = scope:Computed(function(use): string?
+		local run = use(state.ActiveRun)
+		return if run and run.phase == "map" then MapGenerator.getStandingNodeId(run) else nil
 	end)
 
 	local mapBgId = AssetRegistry.getImageId("m01_map_bg")
@@ -157,7 +166,7 @@ local function RouteMapScreen(scope: Scope, params: RouteMapParams): Frame
 						local s2 = st[target.id]
 						if s1 == "cleared" and s2 == "cleared" then
 							return Theme.Colors.Success
-						elseif s1 == "cleared" and s2 == "open" then
+						elseif use(standingNodeId) == node.id and s2 == "open" then
 							return Theme.Colors.AccentGold
 						end
 						return Theme.Colors.BorderLight
@@ -167,7 +176,7 @@ local function RouteMapScreen(scope: Scope, params: RouteMapParams): Frame
 						local st = use(mapStatuses)
 						local s1 = st[node.id]
 						local s2 = st[target.id]
-						if (s1 == "cleared" and s2 == "open") or (s1 == "cleared" and s2 == "cleared") then
+						if (use(standingNodeId) == node.id and s2 == "open") or (s1 == "cleared" and s2 == "cleared") then
 							return 0.05
 						end
 						return 0.55
@@ -227,6 +236,10 @@ local function RouteMapScreen(scope: Scope, params: RouteMapParams): Frame
 				return s == "open" or s == "current"
 			end)
 
+			local isStanding = scope:Computed(function(use): boolean
+				return use(standingNodeId) == node.id
+			end)
+
 			local nodeStageText = state:Text(scope, "map_stage_short", function()
 				return { n = node.stage }
 			end)
@@ -240,7 +253,7 @@ local function RouteMapScreen(scope: Scope, params: RouteMapParams): Frame
 					Image = mapNodesImgId,
 					ResampleMode = Enum.ResamplerMode.Pixelated,
 					ImageRectOffset = scope:Computed(function(use)
-						local rectKey = node.kind .. "_" .. use(statusVal)
+						local rectKey = node.kind .. "_" .. (if use(isStanding) then "current" else use(statusVal))
 						local rect = Map01Assets.Rects.ui_map_nodes[rectKey] or Map01Assets.Rects.ui_map_nodes.fight_locked
 						return rect.Min
 					end),
@@ -313,6 +326,9 @@ local function RouteMapScreen(scope: Scope, params: RouteMapParams): Frame
 						if Fusion.peek(isClickable) then
 							AudioService.playSfx("click")
 							params.OnSelectNode(node)
+						elseif Fusion.peek(statusVal) == "cleared" then
+							-- Walk back without playing it again; its other lane opens
+							state:WalkToClearedNode(node.id)
 						else
 							AudioService.playSfx("error")
 						end
@@ -332,7 +348,7 @@ local function RouteMapScreen(scope: Scope, params: RouteMapParams): Frame
 							Text = nodeStageText,
 							TextColor3 = scope:Computed(function(use)
 								local s = use(statusVal)
-								if s == "open" or s == "current" then
+								if s == "open" or s == "current" or use(isStanding) then
 									return Theme.Colors.AccentGold
 								elseif s == "cleared" then
 									return Theme.Colors.Success
@@ -348,11 +364,15 @@ local function RouteMapScreen(scope: Scope, params: RouteMapParams): Frame
 	end
 
 	local isShortScreen = ShortScreen(scope)
+	local stageNumber = if runNow then runNow.stageNumber else 1
+	local zoneScene = if stageNumber <= 5 then "m01a_forest" elseif stageNumber <= 10 then "m01b_town" else "m01c_drought"
 
 	-- Compute initial horizontal scroll position centered near player's current frontier
 	local targetScrollX = 0
 	if runNow then
-		local frontierStage = math.clamp(#runNow.clearedNodeIds + 1, 1, 15)
+		local standingId = MapGenerator.getStandingNodeId(runNow)
+		local standingNode = if graphNow and standingId then graphNow.nodesById[standingId] else nil
+		local frontierStage = math.min(if standingNode then standingNode.stage + 1 else 1, 15)
 		local frontierPx = (46 + (frontierStage - 1) * 62) * MAP_SCALE
 		targetScrollX = math.max(0, math.round(frontierPx - 260))
 	end
@@ -420,8 +440,8 @@ local function RouteMapScreen(scope: Scope, params: RouteMapParams): Frame
 		Name = "RouteMapScreen",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Theme.Colors.BackdropDark,
-		BackgroundTransparency = 0.04,
 		[Fusion.Children] = {
+			SceneBackdrop(scope, { Scene = zoneScene, Dim = 0.72 }),
 			RunTopBar(scope, {
 				AppState = state,
 				BackLabelKey = "run_menu_btn",
@@ -447,10 +467,12 @@ local function RouteMapScreen(scope: Scope, params: RouteMapParams): Frame
 					},
 					PixelPanel(scope, {
 						Name = "MapViewportFrame",
+						Frame = "panel",
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Position = UDim2.fromScale(0.5, 0.5),
 						Size = UDim2.fromScale(1, 1),
-						BackgroundColor3 = Theme.Colors.BgDeep,
-						BorderColor3 = Theme.Colors.AccentGold,
-						Padding = 6,
+						Padding = MAP_FRAME_PADDING,
+						Overlay = scope:New "UISizeConstraint" { MaxSize = Vector2.new(math.huge, MAP_H + 2 * MAP_FRAME_PADDING + 8) },
 						Children = {
 							mapScroll,
 						},

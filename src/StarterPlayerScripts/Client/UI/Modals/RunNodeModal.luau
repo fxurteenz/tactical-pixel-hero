@@ -8,13 +8,16 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Fusion = require(ReplicatedStorage.Packages.Fusion)
 local Types = require(ReplicatedStorage.Shared.Types)
-local Theme = require(ReplicatedStorage.Shared.Config.Theme)
 local Localization = require(ReplicatedStorage.Shared.Config.Localization)
 local StageData = require(ReplicatedStorage.Shared.Data.StageData)
 
 local UIRoot = script.Parent.Parent
 local AppState = require(UIRoot.AppState)
 local PixelPanel = require(UIRoot.Components.PixelPanel)
+local PixelDialog = require(UIRoot.Components.PixelDialog)
+local PixelIcon = require(UIRoot.Components.PixelIcon)
+local PixelText = require(UIRoot.Components.PixelText)
+local Ribbon = require(UIRoot.Components.Ribbon)
 local PixelButton = require(UIRoot.Components.PixelButton)
 
 type Scope = Fusion.Scope<typeof(Fusion)>
@@ -57,10 +60,16 @@ local function RunNodeModal(scope: Scope, params: RunNodeModalParams, closeSelf:
 		return Localization.t(lang, descKey)
 	end)
 
-	local borderColor = if kind == "camp"
-		then Theme.Colors.Success
-		elseif kind == "battle_outcome" then Theme.Colors.AccentOrange
-		else Theme.Colors.AccentGold
+	local icon = if kind == "camp"
+		then "potion_team"
+		elseif kind == "shop" then "bag"
+		elseif kind == "event" then "scroll"
+		else "sword"
+	local ribbonColor: Ribbon.RibbonColor = if kind == "camp"
+		then "green"
+		elseif kind == "shop" then "purple"
+		elseif kind == "event" then "blue"
+		else "red"
 
 	local actionButtons: { any } = {
 		scope:New "UIListLayout" {
@@ -157,70 +166,45 @@ local function RunNodeModal(scope: Scope, params: RunNodeModalParams, closeSelf:
 		)
 	end
 
-	return scope:New "Frame" {
+	return PixelDialog(scope, {
 		Name = "RunNodeModalRoot",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		[Fusion.Children] = {
-			scope:New "TextButton" {
-				Name = "Scrim",
-				Size = UDim2.fromScale(1, 1),
-				BackgroundColor3 = Theme.Colors.ModalScrim,
-				BackgroundTransparency = 0.35,
-				BorderSizePixel = 0,
-				AutoButtonColor = false,
-				Text = "",
-				[Fusion.OnEvent "Activated"] = closeSelf,
-			},
+		Title = state:Text(scope, titleKey),
+		RibbonColor = ribbonColor,
+		RibbonWidth = 380,
+		Size = Vector2.new(520, if kind == "battle_outcome" then 296 else 246),
+		OnDismiss = closeSelf,
+		Children = {
 			PixelPanel(scope, {
-				Name = "Dialog",
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.48),
-				Size = UDim2.fromOffset(470, if kind == "battle_outcome" then 274 else 230),
-				BackgroundColor3 = Theme.Colors.PanelBg,
-				BorderColor3 = borderColor,
-				Padding = 16,
-				ZIndex = 5,
-				Children = {
-					scope:New "UIListLayout" {
-						FillDirection = Enum.FillDirection.Vertical,
-						HorizontalAlignment = Enum.HorizontalAlignment.Center,
-						VerticalAlignment = Enum.VerticalAlignment.Center,
-						SortOrder = Enum.SortOrder.LayoutOrder,
-						Padding = UDim.new(0, 12),
-					},
-					scope:New "TextLabel" {
-						Name = "Title",
-						Size = UDim2.new(1, 0, 0, 28),
-						BackgroundTransparency = 1,
-						FontFace = Theme.Fonts.Title,
-						Text = state:Text(scope, titleKey),
-						TextColor3 = borderColor,
-						TextSize = 20,
-						LayoutOrder = 1,
-					},
-					scope:New "TextLabel" {
-						Name = "Desc",
-						Size = UDim2.new(1, 0, 0, 56),
-						BackgroundTransparency = 1,
-						FontFace = Theme.Fonts.Body,
-						Text = descText,
-						TextColor3 = Theme.Colors.TextPrimary,
-						TextSize = 14,
-						TextWrapped = true,
-						LayoutOrder = 2,
-					},
-					scope:New "Frame" {
-						Name = "Actions",
-						Size = UDim2.new(1, 0, 0, if kind == "battle_outcome" then 104 else 50),
-						BackgroundTransparency = 1,
-						LayoutOrder = 3,
-						[Fusion.Children] = actionButtons,
-					},
-				},
+				Name = "IconSlot",
+				Frame = "slot",
+				Size = UDim2.fromOffset(92, 92),
+				Padding = 0,
+				Children = PixelIcon(scope, {
+					Icon = icon,
+					PixelScale = 4,
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.5),
+				}),
 			}),
+			PixelText(scope, {
+				Name = "Desc",
+				Position = UDim2.fromOffset(108, 0),
+				Size = UDim2.new(1, -108, 0, 92),
+				Text = descText,
+				TextSize = 16,
+				TextWrapped = true,
+				TextXAlignment = Enum.TextXAlignment.Left,
+			}),
+			scope:New "Frame" {
+				Name = "Actions",
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.fromScale(0, 1),
+				Size = UDim2.new(1, 0, 0, if kind == "battle_outcome" then 106 else 50),
+				BackgroundTransparency = 1,
+				[Fusion.Children] = actionButtons,
+			},
 		},
-	} :: Frame
+	})
 end
 
 return RunNodeModal

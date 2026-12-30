@@ -30,7 +30,10 @@ local UIRoot = script.Parent.Parent
 local AppState = require(UIRoot.AppState)
 local ShortScreen = require(UIRoot.ShortScreen)
 local RunTopBar = require(UIRoot.Components.RunTopBar)
+local PixelBar = require(UIRoot.Components.PixelBar)
+local PixelIcon = require(UIRoot.Components.PixelIcon)
 local PixelPanel = require(UIRoot.Components.PixelPanel)
+local PixelText = require(UIRoot.Components.PixelText)
 local PixelButton = require(UIRoot.Components.PixelButton)
 local SpritePreview = require(UIRoot.Components.SpritePreview)
 
@@ -51,6 +54,8 @@ export type BattlePrepParams = {
 	OnOpenSettings: () -> (),
 	OnStartBattle: (placements: { CombatPlacement }) -> (),
 }
+
+local DOCK_CARD_WIDTH = 156
 
 -- Tiles the hero can hit from (col, row), diagonals included; same rule as the fight
 local function computeRangeCells(heroId: string, col: number, row: number): { { col: number, row: number } }
@@ -452,7 +457,6 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 		local heroDef = HeroData.ById[heroInst.heroId]
 		local maxHp = GameClientService.GetHeroMaxHp(heroInst)
 		local hpRatio = math.clamp(heroInst.currentHp / math.max(1, maxHp), 0, 1)
-		local cost = GameClientService.GetHeroSupplyCost(heroInst)
 
 		local isDeployed = cardScope:Computed(function(u)
 			return findPlacementByHero(u(placementsVal), heroInst.instanceId) ~= nil
@@ -469,13 +473,8 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 
 		return cardScope:New "TextButton" {
 			Name = "DockHero_" .. heroInst.instanceId,
-			Size = UDim2.fromOffset(124, 68),
-			BackgroundColor3 = cardScope:Computed(function(u)
-				if u(isSelected) then
-					return Theme.Colors.PanelSurface
-				end
-				return if u(isDeployed) then Theme.Colors.PanelSurfaceAlt else Theme.Colors.BgDeep
-			end),
+			Size = UDim2.fromOffset(DOCK_CARD_WIDTH, 62),
+			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			AutoButtonColor = false,
 			Text = "",
@@ -492,103 +491,89 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 				end
 			end,
 			[Fusion.Children] = {
-				cardScope:New "UIStroke" {
-					Thickness = 2,
-					Color = cardScope:Computed(function(u)
-						if u(isSelected) then
-							return Theme.Colors.AccentGold
-						end
-						return if u(isDeployed) then Theme.Colors.Success else Theme.Colors.BorderDefault
+				PixelPanel(cardScope, {
+					Name = "Slot",
+					Frame = cardScope:Computed(function(u): string
+						return if u(isSelected) then "slot_on" else "slot"
 					end),
-				},
-				cardScope:New "UIPadding" {
-					PaddingTop = UDim.new(0, 4),
-					PaddingBottom = UDim.new(0, 4),
-					PaddingLeft = UDim.new(0, 6),
-					PaddingRight = UDim.new(0, 6),
-				},
-				-- Mini Sprite
+					Padding = 0,
+					ZIndex = 1,
+				}),
 				cardScope:New "Frame" {
-					Size = UDim2.fromOffset(36, 36),
-					Position = UDim2.fromOffset(0, 2),
-					BackgroundColor3 = Theme.Colors.BackdropDark,
-					BorderSizePixel = 0,
-					[Fusion.Children] = {
-						SpritePreview(cardScope, {
-							SpriteId = if heroDef then heroDef.spriteId else "hero_human_sword",
-							Anim = "Idle",
-							Facing = "right",
-							PixelScale = 1.0,
-							FitArea = if heroDef then AssetRegistry.getBodySize(heroDef.spriteId) else nil,
-						}),
-					},
-				},
-				-- Name + Supply + Lv
-				cardScope:New "TextLabel" {
-					Position = UDim2.fromOffset(42, 0),
-					Size = UDim2.new(1, -42, 0, 18),
+					Name = "Portrait",
+					Position = UDim2.fromOffset(6, 5),
+					Size = UDim2.fromOffset(54, 52),
 					BackgroundTransparency = 1,
+					ClipsDescendants = true,
+					ZIndex = 2,
+					[Fusion.Children] = SpritePreview(cardScope, {
+						SpriteId = if heroDef then heroDef.spriteId else "hero_human_sword",
+						Anim = "Idle",
+						Facing = "right",
+						PixelScale = 2,
+						FitArea = if heroDef then AssetRegistry.getBodySize(heroDef.spriteId) else nil,
+					}),
+				},
+				PixelText(cardScope, {
+					Name = "HeroName",
+					Position = UDim2.fromOffset(64, 4),
+					Size = UDim2.new(1, -70, 0, 17),
 					FontFace = Theme.Fonts.Heading,
 					Text = heroName,
 					TextColor3 = Theme.Colors.TextPrimary,
-					TextSize = 11,
+					TextSize = 12,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextTruncate = Enum.TextTruncate.AtEnd,
-				},
-				cardScope:New "TextLabel" {
-					Position = UDim2.fromOffset(42, 18),
-					Size = UDim2.new(1, -42, 0, 14),
-					BackgroundTransparency = 1,
-					FontFace = Theme.Fonts.Mono,
-					Text = string.format("Lv.%d · S:%d", heroInst.level, cost),
-					TextColor3 = Theme.Colors.AccentCyan,
-					TextSize = 10,
-					TextXAlignment = Enum.TextXAlignment.Left,
-				},
-				-- HP Bar
-				cardScope:New "Frame" {
-					Position = UDim2.fromOffset(42, 34),
-					Size = UDim2.new(1, -42, 0, 5),
-					BackgroundColor3 = Theme.Colors.BorderDark,
-					BorderSizePixel = 0,
-					[Fusion.Children] = {
-						cardScope:New "Frame" {
-							Size = UDim2.fromScale(hpRatio, 1),
-							BackgroundColor3 = Theme.Colors.Success,
-							BorderSizePixel = 0,
-						},
-					},
-				},
-				-- Bottom Status + Quick Skill Shortcut
-				cardScope:New "TextLabel" {
-					AnchorPoint = Vector2.new(0, 1),
-					Position = UDim2.fromScale(0, 1),
-					Size = UDim2.new(0.56, 0, 0, 18),
-					BackgroundTransparency = 1,
-					FontFace = Theme.Fonts.Heading,
+					ZIndex = 2,
+				}),
+				PixelBar(cardScope, {
+					Name = "HpBar",
+					Fill = "green",
+					Ratio = hpRatio,
+					PixelScale = 1,
+					Position = UDim2.fromOffset(64, 23),
+					Size = UDim2.new(1, -72, 0, 12),
+				}),
+				PixelText(cardScope, {
+					Name = "Status",
+					Position = UDim2.fromOffset(64, 36),
+					Size = UDim2.new(1, -108, 0, 20),
 					Text = cardScope:Computed(function(u)
-						local lang = u(state.Language)
-						return if u(isDeployed)
-							then Localization.t(lang, "prep_deployed_badge")
-							else Localization.t(lang, "prep_bench_badge")
+						local badge = if u(isDeployed) then "prep_deployed_badge" else "prep_bench_badge"
+						return string.format("Lv.%d %s", heroInst.level, Localization.t(u(state.Language), badge))
 					end),
 					TextColor3 = cardScope:Computed(function(u)
-						return if u(isDeployed) then Theme.Colors.Success else Theme.Colors.TextMuted
+						return if u(isDeployed) then Color3.fromHex("#cce08c") else Theme.Colors.TextSecondary
 					end),
-					TextSize = 10,
+					TextSize = 11,
 					TextXAlignment = Enum.TextXAlignment.Left,
-				},
+					ZIndex = 2,
+				}),
 				cardScope:New "TextButton" {
 					Name = "QuickSkillBtn",
 					AnchorPoint = Vector2.new(1, 1),
-					Position = UDim2.fromScale(1, 1),
-					Size = UDim2.fromOffset(44, 18),
-					BackgroundColor3 = Theme.Colors.PanelSurface,
-					BorderSizePixel = 0,
-					FontFace = Theme.Fonts.Mono,
-					Text = string.format("★ %d", #heroInst.normalSkills + #heroInst.expanderSkills),
-					TextColor3 = Theme.Colors.AccentGold,
-					TextSize = 10,
+					Position = UDim2.new(1, -4, 1, -3),
+					Size = UDim2.fromOffset(40, 26),
+					BackgroundTransparency = 1,
+					Text = "",
+					ZIndex = 3,
+					[Fusion.Children] = {
+						PixelIcon(cardScope, {
+							Icon = "book",
+							PixelScale = 1,
+							AnchorPoint = Vector2.new(0, 0.5),
+							Position = UDim2.fromScale(0, 0.5),
+						}),
+						PixelText(cardScope, {
+							Position = UDim2.fromOffset(20, 0),
+							Size = UDim2.new(1, -20, 1, 0),
+							FontFace = Theme.Fonts.Heading,
+							Text = tostring(#heroInst.normalSkills + #heroInst.expanderSkills),
+							TextColor3 = Theme.Colors.AccentGold,
+							TextSize = 13,
+							TextXAlignment = Enum.TextXAlignment.Left,
+						}),
+					},
 					[Fusion.OnEvent "Activated"] = function()
 						params.OnOpenTeamSkill(heroInst.instanceId)
 					end,
@@ -621,7 +606,7 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 				Name = "InfoBanner",
 				AnchorPoint = Vector2.new(0.5, 0),
 				Position = UDim2.new(0.5, 0, 0, Theme.Layout.TopBarHeight + Theme.Layout.SafeMarginY * 2 + 2),
-				Size = UDim2.new(0.76, 0, 0, 32),
+				Size = UDim2.new(0.8, 0, 0, 36),
 				Visible = scope:Computed(function(use)
 					return not use(isShortScreen) or use(warningTextVal) ~= "" or use(inspectedEnemyVal) ~= nil
 				end),
@@ -673,16 +658,16 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 				Size = scope:Computed(function(use)
 					return UDim2.new(1, -24, 0, if use(isShortScreen) then 72 else 84)
 				end),
-				BackgroundColor3 = Theme.Colors.PanelBg,
-				BackgroundTransparency = 0.08,
-				BorderColor3 = Theme.Colors.BorderLight,
-				Padding = 2,
+				Frame = "panel_plain",
+				Padding = 0,
 				Children = {
 					-- Scrollable Team Cards (left/center)
 					scope:New "ScrollingFrame" {
 						Name = "TeamDockScroll",
-						Position = UDim2.fromOffset(6, 0),
-						Size = UDim2.new(1, -286, 1, 0),
+						Position = UDim2.fromOffset(14, 0),
+						Size = scope:Computed(function(use)
+							return UDim2.new(1, -((if use(isSelectedDeployed) then 296 else 190) + 22), 1, 0)
+						end),
 						BackgroundTransparency = 1,
 						BorderSizePixel = 0,
 						ScrollingDirection = Enum.ScrollingDirection.X,
@@ -703,8 +688,8 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 					scope:New "Frame" {
 						Name = "FightActions",
 						AnchorPoint = Vector2.new(1, 0.5),
-						Position = UDim2.new(1, -6, 0.5, 0),
-						Size = UDim2.fromOffset(264, 62),
+						Position = UDim2.new(1, -14, 0.5, 0),
+						Size = UDim2.fromOffset(290, 60),
 						BackgroundTransparency = 1,
 						[Fusion.Children] = {
 							scope:New "UIListLayout" {
@@ -716,7 +701,7 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 							},
 							scope:New "Frame" {
 								Name = "BenchBtnWrap",
-								Size = UDim2.fromOffset(102, 50),
+								Size = UDim2.fromOffset(98, 54),
 								BackgroundTransparency = 1,
 								Visible = isSelectedDeployed,
 								LayoutOrder = 1,
@@ -745,13 +730,15 @@ local function BattlePrepScreen(scope: Scope, params: BattlePrepParams): Frame
 										then Localization.t(lang, "prep_start_battle")
 										else Localization.t(lang, "prep_need_hero")
 								end),
-								Variant = "primary",
+								Icon = "sword",
+								Variant = "danger",
 								Disabled = scope:Computed(function(use)
 									return not use(canStartBattle)
 								end),
-								Size = UDim2.fromOffset(152, 54),
-								MinHeight = 48,
-								TextSize = 16,
+								Size = UDim2.fromOffset(184, 58),
+								TextSize = scope:Computed(function(use): number
+									return if use(canStartBattle) then 22 else 13
+								end),
 								LayoutOrder = 2,
 								OnClick = function()
 									params.OnStartBattle(Fusion.peek(placementsVal))

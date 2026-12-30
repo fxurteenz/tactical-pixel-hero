@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Fusion = require(ReplicatedStorage.Packages.Fusion)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Theme = require(ReplicatedStorage.Shared.Config.Theme)
+local AssetRegistry = require(ReplicatedStorage.Shared.Config.AssetRegistry)
 local Localization = require(ReplicatedStorage.Shared.Config.Localization)
 local HeroData = require(ReplicatedStorage.Shared.Data.HeroData)
 
@@ -16,9 +17,14 @@ local AudioService = require(ClientRoot.Services.AudioService)
 
 local UIRoot = script.Parent.Parent
 local AppState = require(UIRoot.AppState)
+local ShortScreen = require(UIRoot.ShortScreen)
+local ViewportSize = require(UIRoot.ViewportSize)
 local TopBar = require(UIRoot.Components.TopBar)
+local PixelIcon = require(UIRoot.Components.PixelIcon)
 local PixelPanel = require(UIRoot.Components.PixelPanel)
-local PixelButton = require(UIRoot.Components.PixelButton)
+local PixelText = require(UIRoot.Components.PixelText)
+local Ribbon = require(UIRoot.Components.Ribbon)
+local SceneBackdrop = require(UIRoot.Components.SceneBackdrop)
 local SpritePreview = require(UIRoot.Components.SpritePreview)
 
 type Scope = Fusion.Scope<typeof(Fusion)>
@@ -37,6 +43,19 @@ export type HeroBrowserParams = {
 
 -- Room for the largest hero (tank), shared by all cards so the size difference between heroes stays visible
 local CARD_FIT_AREA = Vector2.new(50, 42)
+
+local TAB_HEIGHT = 46
+local BODY_TOP = Theme.Layout.TopBarHeight + Theme.Layout.SafeMarginY
+local FOOTER_HEIGHT = 100 -- name, stats and status below the portrait
+local NARROW_WIDTH = 900
+
+local CLASS_RIBBONS: { [Types.ClassId]: Ribbon.RibbonColor } = {
+	sword = "blue",
+	gunner = "green",
+	mage = "purple",
+	assassin = "brown",
+	tank = "red",
+}
 
 local function resolveHeroName(lang: Types.Language, hero: HeroDef): string
 	if hero.nameKey == "hero_placeholder_name" then
@@ -58,34 +77,54 @@ local function HeroBrowserScreen(scope: Scope, params: HeroBrowserParams): Frame
 		then "hero_screen_title_starter"
 		else "hero_screen_title_roster"
 
-	-- Build 5 Race Tabs across top of single-section panel
+	local viewport = ViewportSize(scope)
+	local isShortScreen = ShortScreen(scope)
+
+	-- 5 race tabs standing on the top edge of the panel
 	local raceTabs: { any } = {
 		scope:New "UIListLayout" {
 			FillDirection = Enum.FillDirection.Horizontal,
-			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-			VerticalAlignment = Enum.VerticalAlignment.Center,
+			VerticalAlignment = Enum.VerticalAlignment.Bottom,
 			SortOrder = Enum.SortOrder.LayoutOrder,
-			Padding = UDim.new(0, 8),
+			Padding = UDim.new(0, 4),
 		},
 	}
-
 	for idx, raceId in ipairs(HeroData.Races) do
+		local isSelected = scope:Computed(function(use): boolean
+			return use(selectedRace) == raceId
+		end)
 		table.insert(
 			raceTabs,
-			PixelButton(scope, {
+			scope:New "TextButton" {
 				Name = "RaceTab_" .. raceId,
-				Text = state:Text(scope, "race_" .. raceId),
-				Variant = scope:Computed(function(use)
-					return if use(selectedRace) == raceId then "primary" else "ghost"
-				end),
-				Size = UDim2.new(0.2, -7, 0, 44),
-				MinHeight = 44,
-				TextSize = 14,
+				Size = UDim2.new(0.2, -4, 1, 0),
+				BackgroundTransparency = 1,
+				Text = "",
 				LayoutOrder = idx,
-				OnClick = function()
+				[Fusion.OnEvent "Activated"] = function()
+					AudioService.playSfx("click")
 					selectedRace:set(raceId)
 				end,
-			})
+				[Fusion.Children] = {
+					scope:New "UISizeConstraint" { MaxSize = Vector2.new(150, math.huge) },
+					PixelPanel(scope, {
+						Name = "Tab",
+						Frame = scope:Computed(function(use): string
+							return if use(isSelected) then "tab_on" else "tab_off"
+						end),
+						Padding = 6,
+						Children = PixelText(scope, {
+							Name = "Label",
+							FontFace = Theme.Fonts.Heading,
+							Text = state:Text(scope, "race_" .. raceId),
+							TextColor3 = scope:Computed(function(use): Color3
+								return if use(isSelected) then Theme.Colors.Ink else Theme.Colors.TextMuted
+							end),
+							TextSize = 16,
+						}),
+					}),
+				},
+			}
 		)
 	end
 
@@ -106,24 +145,6 @@ local function HeroBrowserScreen(scope: Scope, params: HeroBrowserParams): Frame
 			return resolveHeroName(u(state.Language), hero)
 		end)
 
-		local classTag = cardScope:Computed(function(u)
-			local lang = u(state.Language)
-			return Localization.t(lang, "class_" .. hero.classId)
-				.. " · "
-				.. Localization.format(lang, "hero_stat_range_unit", { n = hero.baseStats.range })
-		end)
-
-		local miniStats = cardScope:Computed(function(u)
-			local lang = u(state.Language)
-			return string.format(
-				"%s %d · %s %d",
-				Localization.t(lang, "hero_stat_hp"),
-				hero.baseStats.maxHp,
-				Localization.t(lang, "hero_stat_atk"),
-				hero.baseStats.atk
-			)
-		end)
-
 		local statusLabel = cardScope:Computed(function(u)
 			local lang = u(state.Language)
 			if not hero.isImplemented then
@@ -135,41 +156,27 @@ local function HeroBrowserScreen(scope: Scope, params: HeroBrowserParams): Frame
 			return Localization.format(lang, "hero_status_locked", { cost = hero.unlockCost })
 		end)
 
-		local statusBg = cardScope:Computed(function(u)
-			if not hero.isImplemented then
-				return Theme.Colors.Disabled
-			end
-			if u(isOwned) then
-				return Theme.Colors.SuccessDark
-			end
-			return Theme.Colors.PanelSurface
+		local isUsable = cardScope:Computed(function(u): boolean
+			return hero.isImplemented and u(isOwned)
 		end)
 
-		local statusTextColor = cardScope:Computed(function(u)
-			if not hero.isImplemented then
-				return Theme.Colors.DisabledText
-			end
-			if u(isOwned) then
-				return Theme.Colors.TextPrimary
-			end
-			return Theme.Colors.AccentGold
-		end)
-
-		local cardBorderColor = cardScope:Computed(function(u)
+		local cardFrame = cardScope:Computed(function(u): string
 			if u(isHovered) then
-				return Theme.Colors.AccentGold
+				return "card_on"
 			end
-			if u(isOwned) then
-				return Theme.Colors.AccentCyan
-			end
-			return Theme.Colors.BorderDefault
+			return if u(isUsable) then "card" else "card_lock"
 		end)
 
-		local cardBgColor = cardScope:Computed(function(u)
-			if u(isHovered) then
-				return Theme.Colors.PanelSurface
+		-- Locked cards are dark wood, the others are parchment
+		local cardInk = cardScope:Computed(function(u): Color3
+			return if u(cardFrame) == "card_lock" then Theme.Colors.TextPrimary else Theme.Colors.Ink
+		end)
+
+		local statusFrame = cardScope:Computed(function(u): string
+			if not hero.isImplemented then
+				return "btn_off"
 			end
-			return if u(isOwned) then Theme.Colors.PanelSurfaceAlt else Theme.Colors.BgDeep
+			return if u(isOwned) then "btn_green" else "btn_gold"
 		end)
 
 		local springScale = cardScope:Spring(
@@ -188,10 +195,43 @@ local function HeroBrowserScreen(scope: Scope, params: HeroBrowserParams): Frame
 
 		local classIndex = table.find(HeroData.Classes, hero.classId) or 1
 
+		local function stat(order: number, icon: string, value: number): Frame
+			return cardScope:New "Frame" {
+				Name = "Stat_" .. icon,
+				Size = UDim2.fromScale(1 / 3, 1),
+				BackgroundTransparency = 1,
+				LayoutOrder = order,
+				[Fusion.Children] = {
+					cardScope:New "UIListLayout" {
+						FillDirection = Enum.FillDirection.Horizontal,
+						HorizontalAlignment = Enum.HorizontalAlignment.Center,
+						VerticalAlignment = Enum.VerticalAlignment.Center,
+						SortOrder = Enum.SortOrder.LayoutOrder,
+						Padding = UDim.new(0, 2),
+					},
+					PixelIcon(cardScope, {
+						Icon = "tiny_" .. icon,
+						PixelScale = if Fusion.peek(viewport).X < NARROW_WIDTH then 1 else 2,
+						LayoutOrder = 1,
+					}),
+					PixelText(cardScope, {
+						Name = "Value",
+						AutomaticSize = Enum.AutomaticSize.X,
+						Size = UDim2.fromScale(0, 1),
+						FontFace = Theme.Fonts.Heading,
+						Text = tostring(value),
+						TextColor3 = cardInk,
+						TextSize = 14,
+						LayoutOrder = 2,
+					}),
+				},
+			} :: Frame
+		end
+
 		return cardScope:New "TextButton" {
 			Name = "HeroCard_" .. hero.id,
-			Size = UDim2.new(0.2, -10, 0.92, 0),
-			BackgroundColor3 = cardScope:Spring(cardBgColor, 26, 1),
+			Size = UDim2.new(0.2, -10, 1, 0),
+			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			AutoButtonColor = false,
 			Text = "",
@@ -218,112 +258,117 @@ local function HeroBrowserScreen(scope: Scope, params: HeroBrowserParams): Frame
 					Scale = springScale,
 				},
 				cardScope:New "UISizeConstraint" {
-					MinSize = Vector2.new(112, 200),
-					MaxSize = Vector2.new(340, 440),
+					MaxSize = Vector2.new(260, 420),
 				},
-				cardScope:New "UIStroke" {
-					Thickness = 2,
-					Color = cardBorderColor,
-					ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-				},
-				cardScope:New "UIPadding" {
-					PaddingTop = UDim.new(0, 8),
-					PaddingBottom = UDim.new(0, 8),
-					PaddingLeft = UDim.new(0, 8),
-					PaddingRight = UDim.new(0, 8),
-				},
-				-- Top Class & Range Pill
-				cardScope:New "TextLabel" {
-					Name = "ClassPill",
-					Size = UDim2.new(1, 0, 0, 24),
-					BackgroundColor3 = Theme.Colors.BackdropDark,
-					BackgroundTransparency = 0.25,
-					BorderSizePixel = 0,
-					FontFace = Theme.Fonts.Mono,
-					Text = classTag,
-					TextColor3 = Theme.Colors.AccentCyan,
-					TextScaled = true,
-					[Fusion.Children] = cardScope:New "UITextSizeConstraint" { MinTextSize = 10, MaxTextSize = 13 },
-				},
-				-- Center Animated Sprite Portrait
-				cardScope:New "Frame" {
-					Name = "SpriteBox",
-					AnchorPoint = Vector2.new(0.5, 0),
-					Position = UDim2.new(0.5, 0, 0, 30),
-					Size = UDim2.new(1, 0, 1, -122),
-					BackgroundColor3 = Theme.Colors.BgDeep,
-					BorderSizePixel = 0,
-					[Fusion.Children] = {
-						cardScope:New "UIStroke" {
-							Thickness = 1,
-							Color = Theme.Colors.BorderDefault,
-						},
-						SpritePreview(cardScope, {
-							SpriteId = hero.spriteId,
-							Anim = "Idle",
-							Facing = "right",
-							PixelScale = 3.0,
-							FitArea = CARD_FIT_AREA,
-						}),
-					},
-				},
-				-- Bottom Info Block: Hero Name + Mini Stats + Status Pill
-				cardScope:New "Frame" {
-					Name = "Footer",
-					AnchorPoint = Vector2.new(0, 1),
-					Position = UDim2.fromScale(0, 1),
-					Size = UDim2.new(1, 0, 0, 84),
-					BackgroundTransparency = 1,
-					[Fusion.Children] = {
-						cardScope:New "UIListLayout" {
-							FillDirection = Enum.FillDirection.Vertical,
-							HorizontalAlignment = Enum.HorizontalAlignment.Center,
-							VerticalAlignment = Enum.VerticalAlignment.Bottom,
-							SortOrder = Enum.SortOrder.LayoutOrder,
-							Padding = UDim.new(0, 5),
-						},
-						cardScope:New "TextLabel" {
-							Name = "HeroName",
-							Size = UDim2.new(1, 0, 0, 24),
-							BackgroundTransparency = 1,
-							FontFace = Theme.Fonts.Heading,
-							Text = cardTitle,
-							TextColor3 = Theme.Colors.TextPrimary,
-							TextSize = 17,
-							TextTruncate = Enum.TextTruncate.AtEnd,
-							LayoutOrder = 1,
-						},
-						cardScope:New "TextLabel" {
-							Name = "MiniStats",
-							Size = UDim2.new(1, 0, 0, 18),
-							BackgroundTransparency = 1,
-							FontFace = Theme.Fonts.Mono,
-							Text = miniStats,
-							TextColor3 = Theme.Colors.TextSecondary,
-							TextScaled = true,
-							LayoutOrder = 2,
-							[Fusion.Children] = cardScope:New "UITextSizeConstraint" { MinTextSize = 10, MaxTextSize = 13 },
-						},
-						cardScope:New "TextLabel" {
-							Name = "StatusBadge",
-							Size = UDim2.new(1, 0, 0, 28),
-							BackgroundColor3 = statusBg,
-							BorderSizePixel = 0,
-							FontFace = Theme.Fonts.Heading,
-							Text = statusLabel,
-							TextColor3 = statusTextColor,
-							TextSize = 13,
-							TextTruncate = Enum.TextTruncate.AtEnd,
-							LayoutOrder = 3,
-							[Fusion.Children] = {
-								cardScope:New "UIStroke" {
-									Thickness = 1,
-									Color = Theme.Colors.BorderDark,
+				PixelPanel(cardScope, {
+					Name = "Card",
+					Frame = cardFrame,
+					Padding = 0,
+					Children = {
+						-- Animated portrait
+						PixelPanel(cardScope, {
+							Name = "SpriteBox",
+							Frame = "dark_plain",
+							Position = UDim2.fromOffset(12, 28),
+							Size = UDim2.new(1, -24, 1, -(28 + FOOTER_HEIGHT)),
+							Padding = 6,
+							Children = cardScope:New "Frame" {
+								Name = "Stage",
+								Size = UDim2.fromScale(1, 1),
+								BackgroundTransparency = 1,
+								ClipsDescendants = true,
+								[Fusion.Children] = {
+									cardScope:New "ImageLabel" {
+										Name = "Scene",
+										Size = UDim2.fromScale(1, 1),
+										BackgroundTransparency = 1,
+										Image = AssetRegistry.getImageId("m01a_forest_battle_ground"),
+										ImageColor3 = cardScope:Computed(function(u): Color3
+											return if u(isUsable) then Color3.fromHex("#a8a8a8") else Color3.fromHex("#606060")
+										end),
+										ImageRectOffset = Vector2.new(120, 60),
+										ImageRectSize = Vector2.new(96, 96),
+										ScaleType = Enum.ScaleType.Crop,
+										ResampleMode = Enum.ResamplerMode.Pixelated,
+										ZIndex = 1,
+									},
+									SpritePreview(cardScope, {
+										SpriteId = hero.spriteId,
+										Anim = "Idle",
+										Facing = "right",
+										PixelScale = 3.0,
+										FitArea = CARD_FIT_AREA,
+									}),
+									PixelIcon(cardScope, {
+										Icon = "lock",
+										PixelScale = if Fusion.peek(viewport).X < NARROW_WIDTH then 1 else 2,
+										AnchorPoint = Vector2.new(1, 0),
+										Position = UDim2.new(1, -2, 0, 4),
+										ZIndex = 3,
+										Visible = cardScope:Computed(function(u): boolean
+											return not u(isUsable)
+										end),
+									}),
 								},
 							},
+						}),
+						PixelText(cardScope, {
+							Name = "HeroName",
+							AnchorPoint = Vector2.new(0, 1),
+							Position = UDim2.new(0, 10, 1, -73),
+							Size = UDim2.new(1, -20, 0, 24),
+							FontFace = Theme.Fonts.Heading,
+							Text = cardTitle,
+							TextColor3 = cardInk,
+							TextScaled = true,
+							[Fusion.Children] = cardScope:New "UITextSizeConstraint" { MinTextSize = 9, MaxTextSize = 17 },
+						}),
+						cardScope:New "Frame" {
+							Name = "MiniStats",
+							AnchorPoint = Vector2.new(0, 1),
+							Position = UDim2.new(0, 8, 1, -49),
+							Size = UDim2.new(1, -16, 0, 24),
+							BackgroundTransparency = 1,
+							[Fusion.Children] = {
+								cardScope:New "UIListLayout" {
+									FillDirection = Enum.FillDirection.Horizontal,
+									SortOrder = Enum.SortOrder.LayoutOrder,
+								},
+								stat(1, "heart", hero.baseStats.maxHp),
+								stat(2, "sword", hero.baseStats.atk),
+								stat(3, "target", hero.baseStats.range),
+							},
 						},
+						PixelPanel(cardScope, {
+							Name = "StatusBadge",
+							Frame = statusFrame,
+							AnchorPoint = Vector2.new(0, 1),
+							Position = UDim2.new(0, 12, 1, -11),
+							Size = UDim2.new(1, -24, 0, 36),
+							Padding = 0,
+							Children = PixelText(cardScope, {
+								Name = "Label",
+								Position = UDim2.fromOffset(8, 0),
+								Size = UDim2.new(1, -16, 1, -5),
+								FontFace = Theme.Fonts.Heading,
+								Text = statusLabel,
+								TextColor3 = cardScope:Computed(function(u): Color3
+									return if u(statusFrame) == "btn_gold" then Theme.Colors.TextDark else Theme.Colors.TextPrimary
+								end),
+								TextScaled = true,
+								[Fusion.Children] = cardScope:New "UITextSizeConstraint" { MinTextSize = 8, MaxTextSize = 15 },
+							}),
+						}),
 					},
-				},
+					Overlay = Ribbon(cardScope, {
+						Name = "ClassRibbon",
+						Text = state:Text(cardScope, "class_short_" .. hero.classId),
+						Color = CLASS_RIBBONS[hero.classId],
+						Position = UDim2.fromOffset(-7, -10),
+						Size = UDim2.new(1, 14, 0, 42),
+						TextSize = 16,
+					}),
+				}),
 			},
 		}
 	end)
@@ -331,63 +376,53 @@ local function HeroBrowserScreen(scope: Scope, params: HeroBrowserParams): Frame
 	return scope:New "Frame" {
 		Name = "HeroBrowserScreen",
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Theme.Colors.BgDeep,
-		BackgroundTransparency = 0.08,
+		BackgroundTransparency = 1,
 		[Fusion.Children] = {
+			SceneBackdrop(scope, { Scene = "m01b_town", Dim = 0.7 }),
 			TopBar(scope, {
 				AppState = state,
 				Title = state:Text(scope, screenTitleKey),
 				OnBack = params.OnBack,
 				OnOpenShop = params.OnOpenShop,
 			}),
-			-- Single Full-Width Content Container
 			scope:New "Frame" {
 				Name = "SingleBody",
-				Position = UDim2.new(0, 0, 0, Theme.Layout.TopBarHeight + Theme.Layout.SafeMarginY * 2),
-				Size = UDim2.new(1, 0, 1, -(Theme.Layout.TopBarHeight + Theme.Layout.SafeMarginY * 2 + 48)),
+				Position = UDim2.fromOffset(18, BODY_TOP),
+				Size = scope:Computed(function(use): UDim2
+					-- Tall screens leave room above the Studio DevDebugBar
+					return UDim2.new(1, -36, 1, -(BODY_TOP + if use(isShortScreen) then 8 else 54))
+				end),
 				BackgroundTransparency = 1,
 				[Fusion.Children] = {
-					scope:New "UIPadding" {
-						PaddingLeft = UDim.new(0, 18),
-						PaddingRight = UDim.new(0, 18),
-						PaddingTop = UDim.new(0, 4),
-						PaddingBottom = UDim.new(0, 8),
+					scope:New "Frame" {
+						Name = "RaceTabBar",
+						Position = UDim2.fromOffset(26, 0),
+						Size = UDim2.new(1, -52, 0, TAB_HEIGHT),
+						BackgroundTransparency = 1,
+						ZIndex = 1,
+						[Fusion.Children] = raceTabs,
 					},
 					PixelPanel(scope, {
 						Name = "CardStagePanel",
-						Size = UDim2.fromScale(1, 1),
-						BackgroundColor3 = Theme.Colors.PanelBg,
-						Padding = 12,
-						Children = {
-							-- Race Tab Bar across top
-							scope:New "Frame" {
-								Name = "RaceTabBar",
-								Size = UDim2.new(1, 0, 0, 46),
-								BackgroundTransparency = 1,
-								[Fusion.Children] = raceTabs,
-							},
-							-- 5 Hero Cards Row centered cleanly across full width
-							scope:New "Frame" {
-								Name = "CardDeck",
-								Position = UDim2.fromOffset(0, 56),
-								Size = UDim2.new(1, 0, 1, -56),
-								BackgroundTransparency = 1,
-								[Fusion.Children] = {
-									scope:New "UIPadding" {
-										PaddingTop = UDim.new(0, 6),
-										PaddingBottom = UDim.new(0, 6),
-										PaddingLeft = UDim.new(0, 4),
-										PaddingRight = UDim.new(0, 4),
-									},
-									scope:New "UIListLayout" {
-										FillDirection = Enum.FillDirection.Horizontal,
-										HorizontalAlignment = Enum.HorizontalAlignment.Center,
-										VerticalAlignment = Enum.VerticalAlignment.Center,
-										SortOrder = Enum.SortOrder.LayoutOrder,
-										Padding = UDim.new(0, 12),
-									},
-									heroCards,
+						Frame = "panel",
+						Position = UDim2.fromOffset(0, TAB_HEIGHT - 6),
+						Size = UDim2.new(1, 0, 1, -(TAB_HEIGHT - 6)),
+						Padding = 0,
+						ZIndex = 2,
+						Children = scope:New "Frame" {
+							Name = "CardDeck",
+							Position = UDim2.fromOffset(20, 28),
+							Size = UDim2.new(1, -40, 1, -46),
+							BackgroundTransparency = 1,
+							[Fusion.Children] = {
+								scope:New "UIListLayout" {
+									FillDirection = Enum.FillDirection.Horizontal,
+									HorizontalAlignment = Enum.HorizontalAlignment.Center,
+									VerticalAlignment = Enum.VerticalAlignment.Center,
+									SortOrder = Enum.SortOrder.LayoutOrder,
+									Padding = UDim.new(0, 12),
 								},
+								heroCards,
 							},
 						},
 					}),

@@ -13,6 +13,9 @@ local Localization = require(ReplicatedStorage.Shared.Config.Localization)
 
 local UIRoot = script.Parent.Parent
 local AppState = require(UIRoot.AppState)
+local PixelBar = require(UIRoot.Components.PixelBar)
+local Ribbon = require(UIRoot.Components.Ribbon)
+local SceneBackdrop = require(UIRoot.Components.SceneBackdrop)
 local SpritePreview = require(UIRoot.Components.SpritePreview)
 
 type Scope = Fusion.Scope<typeof(Fusion)>
@@ -112,11 +115,12 @@ local function BootScreen(scope: Scope, params: BootScreenParams): Frame
 		BorderSizePixel = 0,
 		ZIndex = 20,
 		[Fusion.Children] = {
+			SceneBackdrop(scope, { Scene = "m01a_forest", Dim = 0.55 }),
 			scope:New "Frame" {
 				Name = "CenterColumn",
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.fromOffset(420, 260),
+				Size = UDim2.fromOffset(460, 290),
 				BackgroundTransparency = 1,
 				[Fusion.Children] = {
 					scope:New "UIListLayout" {
@@ -126,16 +130,14 @@ local function BootScreen(scope: Scope, params: BootScreenParams): Frame
 						SortOrder = Enum.SortOrder.LayoutOrder,
 						Padding = UDim.new(0, 12),
 					},
-					scope:New "TextLabel" {
+					Ribbon(scope, {
 						Name = "GameLogo",
-						Size = UDim2.new(1, 0, 0, 38),
-						BackgroundTransparency = 1,
-						FontFace = Theme.Fonts.Title,
 						Text = state:Text(scope, "game_title"),
-						TextColor3 = Theme.Colors.AccentGold,
-						TextSize = 34,
+						Color = "red",
+						Size = UDim2.fromOffset(420, 60),
+						TextSize = 32,
 						LayoutOrder = 1,
-					},
+					}),
 					scope:New "TextLabel" {
 						Name = "Subtitle",
 						Size = UDim2.new(1, 0, 0, 20),
@@ -161,28 +163,13 @@ local function BootScreen(scope: Scope, params: BootScreenParams): Frame
 							}),
 						},
 					},
-					-- Pixel progress bar
-					scope:New "Frame" {
+					PixelBar(scope, {
 						Name = "ProgressTrack",
-						Size = UDim2.fromOffset(340, 20),
-						BackgroundColor3 = Theme.Colors.BackdropDark,
-						BorderSizePixel = 0,
+						Fill = "gold",
+						Ratio = smoothProgress,
+						Size = UDim2.fromOffset(340, 24),
 						LayoutOrder = 4,
-						[Fusion.Children] = {
-							scope:New "UIStroke" {
-								Thickness = 2,
-								Color = Theme.Colors.BorderLight,
-							},
-							scope:New "Frame" {
-								Name = "Fill",
-								Size = scope:Computed(function(use)
-									return UDim2.fromScale(math.clamp(use(smoothProgress), 0, 1), 1)
-								end),
-								BackgroundColor3 = Theme.Colors.AccentCyan,
-								BorderSizePixel = 0,
-							},
-						},
-					},
+					}),
 					scope:New "TextLabel" {
 						Name = "StatusText",
 						Size = UDim2.new(1, 0, 0, 22),

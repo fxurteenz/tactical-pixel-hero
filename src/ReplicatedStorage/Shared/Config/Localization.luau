@@ -27,8 +27,7 @@ local STRINGS: { [Language]: { [string]: string } } = {
 		menu_continue_summary = "แมพ {map} · ด่าน {stage} · ทีม {team} ตัว",
 		menu_abandon_run = "จบรอบเก่า",
 		menu_hero_roster = "คลังฮีโร่ ({owned}/{total})",
-		menu_back = "← กลับ",
-		menu_stage_placeholder = "ฉาก 2D พิกเซล (480×224 Wireframe)",
+		menu_back = "กลับ",
 
 		-- Hero Browser (Roster & Starter Select)
 		hero_screen_title_roster = "คลังฮีโร่ถาวร",
@@ -50,7 +49,7 @@ local STRINGS: { [Language]: { [string]: string } } = {
 		hero_race_trait_label = "จุดเด่นเผ่า",
 		hero_burst_label = "ระเบิดพลัง (3 วิ)",
 		hero_ult_label = "อัลติ",
-		hero_status_unlocked = "✓ ปลดล็อกแล้ว",
+		hero_status_unlocked = "ปลดล็อกแล้ว",
 		hero_status_locked = "ล็อก · ★ {cost}",
 		hero_status_coming_soon = "กำลังพัฒนา (Placeholder)",
 		hero_btn_unlock = "ปลดล็อกฮีโร่ (★ {cost})",
@@ -76,6 +75,11 @@ local STRINGS: { [Language]: { [string]: string } } = {
 		class_gunner = "นักยิงปืน",
 		class_assassin = "แอสซาซิน",
 		class_tank = "แทงค์ตีหนัก",
+		class_short_sword = "ดาบโล่",
+		class_short_gunner = "ปืน",
+		class_short_mage = "เวท",
+		class_short_assassin = "ลอบสังหาร",
+		class_short_tank = "แทงค์",
 
 		-- Human Heroes & Traits
 		hero_human_sword_name = "นักดาบโล่",
@@ -149,17 +153,16 @@ local STRINGS: { [Language]: { [string]: string } } = {
 		dev_add_hero = "+ฮีโร่เข้าทีม",
 
 		-- Milestone 2: Run HUD & Zones
-		run_menu_btn = "← เมนู",
-		run_map_btn = "← แผนที่",
+		run_menu_btn = "เมนู",
+		run_map_btn = "แผนที่",
 		run_stage_label = "แมพ {map} · ด่าน {stage}/15 · {zone}",
-		run_supply_label = "เสบียง {used}/{cap}",
 		run_team_skill_btn = "ทีม & สกิล",
 		zone_m01a_forest = "ป่ารอบเมือง",
 		zone_m01b_town = "เมืองเริ่มทรุดโทรม",
 		zone_m01c_drought = "เมืองแห้งแล้ง",
 
 		-- RouteMapScreen
-		map_legend = "⚔ ต่อสู้  ·  🛒 ร้านค้า  ·  ❓ อีเวนต์  ·  ⛺ ค่ายพัก  ·  💀 บอส (ด่าน 8 & 15)  |  เลื่อนซ้าย-ขวาเพื่อดูเส้นทาง",
+		map_legend = "⚔ ต่อสู้  ·  🛒 ร้านค้า  ·  ❓ อีเวนต์  ·  ⛺ ค่ายพัก  ·  💀 บอส (ด่าน 8 & 15)  |  แตะด่านที่ผ่านแล้วเพื่อเดินกลับไปเลือกเส้นทางอื่น",
 		map_node_fight = "ต่อสู้",
 		map_node_shop = "ร้านค้า",
 		map_node_event = "อีเวนต์",
@@ -176,26 +179,22 @@ local STRINGS: { [Language]: { [string]: string } } = {
 		-- BattlePrepScreen
 		prep_header_boss = "เตรียมสู้บอส · ด่าน {stage} ({zone})",
 		prep_header_fight = "จัดวางทีม · ด่าน {stage} ({zone})",
-		prep_start_battle = "⚔ เริ่มสู้!",
+		prep_start_battle = "เริ่มสู้!",
 		prep_need_hero = "วางฮีโร่อย่างน้อย 1 ตัว",
 		prep_remove_hero = "ถอดกลับแถบ",
 		prep_tap_hint = "ลากหรือแตะฮีโร่แล้วแตะช่องฝั่งซ้าย (7×7) · แตะศัตรูเพื่อดูข้อมูล",
 		prep_deployed_badge = "ลงสนาม",
 		prep_bench_badge = "สำรอง",
-		prep_supply_cost = "เสบียง {cost}",
 		prep_supply_full = "เสบียงไม่พอ! (ใช้ {used}/{cap})",
 		prep_bonus_exp = "+EXP",
 		prep_enemy_info = "{name} · เลือด {hp} · โจมตี {atk} · ระยะ {range}",
 		prep_boss_tag = "[บอส 2×2]",
 
 		-- TeamSkillModal (2+2 Slot System)
-		skill_modal_title = "จัดการทีม & สกิลติดตัว",
-		skill_team_list = "ทีมในรอบ ({count}/8)",
 		skill_normal_slots = "ช่องสกิลปกติ ({used}/{max})",
 		skill_expander_slots = "ช่องพิเศษ: สกิลเปิดช่อง ({used}/2)",
 		skill_bag_title = "กระเป๋าสกิลติดตัว ({count} ชิ้น)",
 		skill_bag_empty = "ยังไม่มีสกิลในกระเป๋า (กดปุ่ม +สกิลสุ่ม ใน DEV BAR เพื่อทดสอบได้)",
-		skill_slot_empty = "ว่าง",
 		skill_btn_equip = "สวมใส่",
 		skill_btn_unequip = "ถอด",
 		skill_expander_tag = "เปิดช่อง",
@@ -204,7 +203,12 @@ local STRINGS: { [Language]: { [string]: string } } = {
 		skill_err_class = "สกิลนี้ใช้ได้เฉพาะคลาส {class} เท่านั้น",
 		skill_err_expander_full = "ใส่สกิลเปิดช่องได้สูงสุด 2 ชิ้น",
 		skill_unequip_notice = "ถอดสกิลเปิดช่องแล้ว สกิลในช่องที่ปิดจะกลับเข้ากระเป๋าอัตโนมัติ",
-		skill_hero_meta = "Lv.{lv} · เลือด {hp}/{maxHp} · เสบียง {supply}",
+		skill_page_title = "ทีม & สกิล",
+		skill_hero_level = "เลเวล {lv} · เสบียง {supply}",
+		rarity_common = "ทั่วไป",
+		rarity_rare = "หายาก",
+		rarity_epic = "พิเศษ",
+		rarity_legendary = "ตำนาน",
 
 		-- RunNodeModal (M2 Camp / Shop / Event / Battle Outcome Mock)
 		node_camp_title = "ค่ายพักริมทาง",
@@ -279,8 +283,7 @@ local STRINGS: { [Language]: { [string]: string } } = {
 		menu_continue_summary = "Map {map} · Stage {stage} · Team {team}",
 		menu_abandon_run = "Abandon Run",
 		menu_hero_roster = "Hero Roster ({owned}/{total})",
-		menu_back = "← Back",
-		menu_stage_placeholder = "2D Pixel Stage (480×224 Wireframe)",
+		menu_back = "Back",
 
 		-- Hero Browser
 		hero_screen_title_roster = "Permanent Hero Roster",
@@ -302,7 +305,7 @@ local STRINGS: { [Language]: { [string]: string } } = {
 		hero_race_trait_label = "Race Trait",
 		hero_burst_label = "Power Burst (3s)",
 		hero_ult_label = "Ultimate",
-		hero_status_unlocked = "✓ Unlocked",
+		hero_status_unlocked = "Unlocked",
 		hero_status_locked = "Locked · ★ {cost}",
 		hero_status_coming_soon = "Coming Soon (Placeholder)",
 		hero_btn_unlock = "Unlock Hero (★ {cost})",
@@ -328,6 +331,11 @@ local STRINGS: { [Language]: { [string]: string } } = {
 		class_gunner = "Gunner",
 		class_assassin = "Assassin",
 		class_tank = "Heavy Tank",
+		class_short_sword = "Sword",
+		class_short_gunner = "Gunner",
+		class_short_mage = "Mage",
+		class_short_assassin = "Assassin",
+		class_short_tank = "Tank",
 
 		-- Human Heroes & Traits
 		hero_human_sword_name = "Sword & Shield",
@@ -401,17 +409,16 @@ local STRINGS: { [Language]: { [string]: string } } = {
 		dev_add_hero = "+Hero",
 
 		-- Milestone 2: Run HUD & Zones
-		run_menu_btn = "← Menu",
-		run_map_btn = "← Map",
+		run_menu_btn = "Menu",
+		run_map_btn = "Map",
 		run_stage_label = "Map {map} · Stage {stage}/15 · {zone}",
-		run_supply_label = "Supply {used}/{cap}",
 		run_team_skill_btn = "Team & Skills",
 		zone_m01a_forest = "Forest Outskirts",
 		zone_m01b_town = "Decaying Town",
 		zone_m01c_drought = "Scorched City",
 
 		-- RouteMapScreen
-		map_legend = "⚔ Fight  ·  🛒 Shop  ·  ❓ Event  ·  ⛺ Camp  ·  💀 Boss (Stages 8 & 15)  |  Scroll horizontally to scout",
+		map_legend = "⚔ Fight  ·  🛒 Shop  ·  ❓ Event  ·  ⛺ Camp  ·  💀 Boss (Stages 8 & 15)  |  Tap a cleared stage to walk back and take another route",
 		map_node_fight = "Fight",
 		map_node_shop = "Shop",
 		map_node_event = "Event",
@@ -428,26 +435,22 @@ local STRINGS: { [Language]: { [string]: string } } = {
 		-- BattlePrepScreen
 		prep_header_boss = "Boss Prep · Stage {stage} ({zone})",
 		prep_header_fight = "Deploy Team · Stage {stage} ({zone})",
-		prep_start_battle = "⚔ Fight!",
+		prep_start_battle = "Fight!",
 		prep_need_hero = "Deploy at least 1 hero",
 		prep_remove_hero = "Bench Hero",
 		prep_tap_hint = "Drag or tap a hero, then tap left 7×7 grid · Tap enemy to inspect",
 		prep_deployed_badge = "Field",
 		prep_bench_badge = "Bench",
-		prep_supply_cost = "Cost {cost}",
 		prep_supply_full = "Not enough supply! ({used}/{cap})",
 		prep_bonus_exp = "+EXP",
 		prep_enemy_info = "{name} · HP {hp} · ATK {atk} · Range {range}",
 		prep_boss_tag = "[BOSS 2×2]",
 
 		-- TeamSkillModal
-		skill_modal_title = "Team & Passive Skills",
-		skill_team_list = "Active Team ({count}/8)",
 		skill_normal_slots = "Normal Slots ({used}/{max})",
 		skill_expander_slots = "Expander Slots ({used}/2)",
 		skill_bag_title = "Skill Bag ({count})",
 		skill_bag_empty = "Skill bag is empty (use +Skill in DEV BAR to test)",
-		skill_slot_empty = "Empty",
 		skill_btn_equip = "Equip",
 		skill_btn_unequip = "Remove",
 		skill_expander_tag = "Expander",
@@ -456,7 +459,12 @@ local STRINGS: { [Language]: { [string]: string } } = {
 		skill_err_class = "Restricted to {class} class only",
 		skill_err_expander_full = "Max 2 different Slot Expanders allowed",
 		skill_unequip_notice = "Removing an expander returns overflow skills safely to your bag.",
-		skill_hero_meta = "Lv.{lv} · HP {hp}/{maxHp} · Supply {supply}",
+		skill_page_title = "Team & Skills",
+		skill_hero_level = "Level {lv} · Supply {supply}",
+		rarity_common = "Common",
+		rarity_rare = "Rare",
+		rarity_epic = "Epic",
+		rarity_legendary = "Legendary",
 
 		-- RunNodeModal
 		node_camp_title = "Roadside Camp",

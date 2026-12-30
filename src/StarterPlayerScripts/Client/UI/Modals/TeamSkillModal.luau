@@ -1,5 +1,7 @@
 --!strict
--- Team & Passive Skill Management Modal (2 base slots + up to 2 Slot Expander slots = max 4 normal slots).
+-- Team & Passive Skill Management Modal, drawn as an open book: hero and slots on the left page,
+-- skill bag and the selected skill on the right, one ribbon tab per hero on the edge.
+-- Slot rules (2 base slots + up to 2 Slot Expander slots = max 4 normal slots).
 -- Strictly enforces all rules from docs/ลิสต์สกิลติดตัว.xlsx:
 --   - No duplicate skill names on the same hero
 --   - Class-restricted skills checked before equip
@@ -12,16 +14,23 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local Theme = require(ReplicatedStorage.Shared.Config.Theme)
 local AssetRegistry = require(ReplicatedStorage.Shared.Config.AssetRegistry)
 local Localization = require(ReplicatedStorage.Shared.Config.Localization)
+local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
+local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local HeroData = require(ReplicatedStorage.Shared.Data.HeroData)
 local SkillData = require(ReplicatedStorage.Shared.Data.SkillData)
 
 local ClientRoot = script.Parent.Parent.Parent
+local AudioService = require(ClientRoot.Services.AudioService)
 local GameClientService = require(ClientRoot.Services.GameClientService)
 
 local UIRoot = script.Parent.Parent
 local AppState = require(UIRoot.AppState)
-local PixelPanel = require(UIRoot.Components.PixelPanel)
+local FitScale = require(UIRoot.FitScale)
 local PixelButton = require(UIRoot.Components.PixelButton)
+local PixelIcon = require(UIRoot.Components.PixelIcon)
+local PixelPanel = require(UIRoot.Components.PixelPanel)
+local PixelText = require(UIRoot.Components.PixelText)
+local UiSkin = require(UIRoot.Components.UiSkin)
 local SpritePreview = require(UIRoot.Components.SpritePreview)
 
 type Scope = Fusion.Scope<typeof(Fusion)>
@@ -34,11 +43,23 @@ export type TeamSkillModalParams = {
 	InitialHeroInstanceId: string?,
 }
 
-local RARITY_COLORS: { [Types.SkillRarity]: Color3 } = {
-	common = Theme.Colors.BorderLight,
-	rare = Theme.Colors.AccentCyan,
-	epic = Theme.Colors.AccentPurple,
-	legendary = Theme.Colors.AccentGold,
+-- Where the selected book sits: the bag, or one of the hero's two slot rows
+type BookSource = "bag" | "normal" | "expander"
+type SlotEntry = { index: number, skillId: string?, isLocked: boolean }
+type SelectedBook = { source: BookSource, index: number, skillId: string }
+
+local BOOK_SIZE = Vector2.new(820, 476) -- the book with its tabs, without the hero tabs on the right
+local OUTER_SIZE = Vector2.new(1000, 500)
+local BOOK_TOP = 44
+local SLOT = 78
+local BAG_COLUMNS = 4
+local MIN_BAG_SLOTS = 8
+local CLASS_TABS: { [Types.ClassId]: string } = {
+	sword = "hang_blue",
+	gunner = "hang_green",
+	mage = "hang_purple",
+	assassin = "hang_brown",
+	tank = "hang_red",
 }
 
 local function getSkillDisplayName(lang: Types.Language, skill: PassiveSkillDef): string
@@ -104,350 +125,6 @@ local function TeamSkillModal(scope: Scope, params: TeamSkillModalParams, closeS
 		end
 	end
 
-	-- Left Column: Team Roster Cards
-	local teamCards = scope:ForValues(teamList, function(_use, itemScope, heroInst: RunHeroInstance)
-		local heroDef = HeroData.ById[heroInst.heroId]
-		local maxHp = GameClientService.GetHeroMaxHp(heroInst)
-		local supplyCost = GameClientService.GetHeroSupplyCost(heroInst)
-
-		local isSelected = itemScope:Computed(function(u)
-			local sel = u(selectedHeroInst)
-			return sel ~= nil and sel.instanceId == heroInst.instanceId
-		end)
-
-		local heroTitle = itemScope:Computed(function(u)
-			local lang = u(state.Language)
-			return if heroDef then Localization.t(lang, heroDef.nameKey) else heroInst.heroId
-		end)
-
-		local metaLine = itemScope:Computed(function(u)
-			return Localization.format(u(state.Language), "skill_hero_meta", {
-				lv = heroInst.level,
-				hp = heroInst.currentHp,
-				maxHp = maxHp,
-				supply = supplyCost,
-			})
-		end)
-
-		return itemScope:New "TextButton" {
-			Name = "TeamHero_" .. heroInst.instanceId,
-			Size = UDim2.new(1, -4, 0, 58),
-			BackgroundColor3 = itemScope:Computed(function(u)
-				return if u(isSelected) then Theme.Colors.PanelSurface else Theme.Colors.BgDeep
-			end),
-			BorderSizePixel = 0,
-			AutoButtonColor = false,
-			Text = "",
-			[Fusion.OnEvent "Activated"] = function()
-				selectedInstanceId:set(heroInst.instanceId)
-				feedbackText:set("")
-			end,
-			[Fusion.Children] = {
-				itemScope:New "UIStroke" {
-					Thickness = 2,
-					Color = itemScope:Computed(function(u)
-						return if u(isSelected) then Theme.Colors.AccentGold else Theme.Colors.BorderDefault
-					end),
-				},
-				itemScope:New "UIPadding" {
-					PaddingLeft = UDim.new(0, 6),
-					PaddingRight = UDim.new(0, 6),
-					PaddingTop = UDim.new(0, 4),
-					PaddingBottom = UDim.new(0, 4),
-				},
-				itemScope:New "Frame" {
-					Name = "Icon",
-					AnchorPoint = Vector2.new(0, 0.5),
-					Position = UDim2.fromScale(0, 0.5),
-					Size = UDim2.fromOffset(42, 42),
-					BackgroundColor3 = Theme.Colors.BackdropDark,
-					BorderSizePixel = 0,
-					[Fusion.Children] = {
-						SpritePreview(itemScope, {
-							SpriteId = if heroDef then heroDef.spriteId else "hero_human_sword",
-							Anim = "Idle",
-							Facing = "right",
-							PixelScale = 1.2,
-							FitArea = if heroDef then AssetRegistry.getBodySize(heroDef.spriteId) else nil,
-						}),
-					},
-				},
-				itemScope:New "Frame" {
-					Name = "Meta",
-					Position = UDim2.fromOffset(50, 0),
-					Size = UDim2.new(1, -50, 1, 0),
-					BackgroundTransparency = 1,
-					[Fusion.Children] = {
-						itemScope:New "TextLabel" {
-							Size = UDim2.new(1, 0, 0, 22),
-							BackgroundTransparency = 1,
-							FontFace = Theme.Fonts.Heading,
-							Text = heroTitle,
-							TextColor3 = Theme.Colors.TextPrimary,
-							TextSize = 14,
-							TextXAlignment = Enum.TextXAlignment.Left,
-							TextTruncate = Enum.TextTruncate.AtEnd,
-						},
-						itemScope:New "TextLabel" {
-							Position = UDim2.fromOffset(0, 24),
-							Size = UDim2.new(1, 0, 0, 18),
-							BackgroundTransparency = 1,
-							FontFace = Theme.Fonts.Mono,
-							Text = metaLine,
-							TextColor3 = Theme.Colors.AccentCyan,
-							TextScaled = true,
-							TextXAlignment = Enum.TextXAlignment.Left,
-							[Fusion.Children] = itemScope:New "UITextSizeConstraint" { MinTextSize = 8, MaxTextSize = 11 },
-						},
-					},
-				},
-			},
-		}
-	end)
-
-	-- Normal Equipped Slots (reactive 2..4 slots)
-	local normalSlotsData = scope:Computed(function(use): { { slotIdx: number, skillId: string? } }
-		local heroInst = use(selectedHeroInst)
-		local slots: { { slotIdx: number, skillId: string? } } = {}
-		if not heroInst then
-			return slots
-		end
-		local maxSlots = GameClientService.GetHeroMaxNormalSlots(heroInst)
-		for i = 1, maxSlots do
-			table.insert(slots, {
-				slotIdx = i,
-				skillId = heroInst.normalSkills[i],
-			})
-		end
-		return slots
-	end)
-
-	local normalSlotViews = scope:ForValues(normalSlotsData, function(_use, slotScope, entry)
-		local skillDef = if entry.skillId then SkillData.ById[entry.skillId] else nil
-		local borderColor = if skillDef then (RARITY_COLORS[skillDef.rarity] or Theme.Colors.BorderLight) else Theme.Colors.BorderDefault
-
-		return slotScope:New "Frame" {
-			Name = "NormalSlot_" .. tostring(entry.slotIdx),
-			Size = UDim2.new(0.25, -6, 1, 0),
-			BackgroundColor3 = if skillDef then Theme.Colors.PanelSurfaceAlt else Theme.Colors.BgDeep,
-			BorderSizePixel = 0,
-			LayoutOrder = entry.slotIdx,
-			[Fusion.Children] = {
-				slotScope:New "UIStroke" {
-					Thickness = 2,
-					Color = borderColor,
-				},
-				slotScope:New "UIPadding" {
-					PaddingTop = UDim.new(0, 4),
-					PaddingBottom = UDim.new(0, 4),
-					PaddingLeft = UDim.new(0, 6),
-					PaddingRight = UDim.new(0, 6),
-				},
-				slotScope:New "TextLabel" {
-					Name = "SlotName",
-					Size = UDim2.new(1, 0, 0, 26),
-					BackgroundTransparency = 1,
-					FontFace = Theme.Fonts.Heading,
-					Text = slotScope:Computed(function(u)
-						local lang = u(state.Language)
-						if skillDef then
-							return getSkillDisplayName(lang, skillDef)
-						end
-						return Localization.t(lang, "skill_slot_empty")
-					end),
-					TextColor3 = if skillDef then Theme.Colors.TextPrimary else Theme.Colors.TextMuted,
-					TextSize = 12,
-					TextWrapped = true,
-				},
-				if skillDef
-					then PixelButton(slotScope, {
-						Name = "UnequipBtn",
-						Text = state:Text(slotScope, "skill_btn_unequip"),
-						Variant = "danger",
-						AnchorPoint = Vector2.new(0.5, 1),
-						Position = UDim2.fromScale(0.5, 1),
-						Size = UDim2.new(1, 0, 0, 28),
-						MinHeight = 28,
-						TextSize = 11,
-						OnClick = function()
-							local curHero = Fusion.peek(selectedHeroInst)
-							if curHero and entry.skillId then
-								state:UnequipSkill(curHero.instanceId, entry.skillId, false)
-								feedbackText:set("")
-							end
-						end,
-					})
-					else nil,
-			},
-		}
-	end)
-
-	-- Dedicated Slot-Expander Slots (always 2)
-	local expanderSlotsData = scope:Computed(function(use): { { slotIdx: number, skillId: string? } }
-		local heroInst = use(selectedHeroInst)
-		local slots: { { slotIdx: number, skillId: string? } } = {}
-		for i = 1, 2 do
-			table.insert(slots, {
-				slotIdx = i,
-				skillId = if heroInst then heroInst.expanderSkills[i] else nil,
-			})
-		end
-		return slots
-	end)
-
-	local expanderSlotViews = scope:ForValues(expanderSlotsData, function(_use, slotScope, entry)
-		local skillDef = if entry.skillId then SkillData.ById[entry.skillId] else nil
-
-		return slotScope:New "Frame" {
-			Name = "ExpanderSlot_" .. tostring(entry.slotIdx),
-			Size = UDim2.new(0.5, -4, 1, 0),
-			BackgroundColor3 = if skillDef then Theme.Colors.PanelSurface else Theme.Colors.BgDeep,
-			BorderSizePixel = 0,
-			LayoutOrder = entry.slotIdx,
-			[Fusion.Children] = {
-				slotScope:New "UIStroke" {
-					Thickness = 2,
-					Color = if skillDef then Theme.Colors.AccentGold else Theme.Colors.BorderDefault,
-				},
-				slotScope:New "UIPadding" {
-					PaddingLeft = UDim.new(0, 8),
-					PaddingRight = UDim.new(0, 6),
-				},
-				slotScope:New "TextLabel" {
-					Name = "ExpanderName",
-					Size = UDim2.new(1, -64, 1, 0),
-					BackgroundTransparency = 1,
-					FontFace = Theme.Fonts.Heading,
-					Text = slotScope:Computed(function(u)
-						local lang = u(state.Language)
-						if skillDef then
-							return "★ " .. getSkillDisplayName(lang, skillDef)
-						end
-						return Localization.t(lang, "skill_slot_empty")
-					end),
-					TextColor3 = if skillDef then Theme.Colors.AccentGold else Theme.Colors.TextMuted,
-					TextSize = 12,
-					TextXAlignment = Enum.TextXAlignment.Left,
-					TextTruncate = Enum.TextTruncate.AtEnd,
-				},
-				if skillDef
-					then PixelButton(slotScope, {
-						Name = "UnequipExpBtn",
-						Text = state:Text(slotScope, "skill_btn_unequip"),
-						Variant = "danger",
-						AnchorPoint = Vector2.new(1, 0.5),
-						Position = UDim2.fromScale(1, 0.5),
-						Size = UDim2.fromOffset(58, 30),
-						MinHeight = 30,
-						TextSize = 11,
-						OnClick = function()
-							local curHero = Fusion.peek(selectedHeroInst)
-							if curHero and entry.skillId then
-								local ok, overflow = state:UnequipSkill(curHero.instanceId, entry.skillId, true)
-								if ok and overflow and #overflow > 0 then
-									feedbackIsError:set(false)
-									feedbackText:set(Localization.t(Fusion.peek(state.Language), "skill_unequip_notice"))
-								else
-									feedbackText:set("")
-								end
-							end
-						end,
-					})
-					else nil,
-			},
-		}
-	end)
-
-	-- Skill Bag Cards
-	local bagViews = scope:ForValues(skillBagList, function(_use, bagScope, entry)
-		local skillDef = SkillData.ById[entry.skillId]
-		if not skillDef then
-			return bagScope:New "Frame" { Size = UDim2.fromOffset(0, 0), Visible = false }
-		end
-		local borderColor = RARITY_COLORS[skillDef.rarity] or Theme.Colors.BorderDefault
-
-		local titleLine = bagScope:Computed(function(u)
-			local lang = u(state.Language)
-			local name = getSkillDisplayName(lang, skillDef)
-			if skillDef.isSlotExpander then
-				return "[" .. Localization.t(lang, "skill_expander_tag") .. "] " .. name
-			end
-			return name
-		end)
-
-		local descLine = skillDef.benefitTh
-			.. (if skillDef.tradeoffTh then ("  |  " .. skillDef.tradeoffTh) else "")
-
-		return bagScope:New "Frame" {
-			Name = "BagSkill_" .. tostring(entry.bagIndex),
-			Size = UDim2.new(1, -6, 0, 56),
-			BackgroundColor3 = Theme.Colors.PanelSurfaceAlt,
-			BorderSizePixel = 0,
-			LayoutOrder = entry.bagIndex,
-			[Fusion.Children] = {
-				bagScope:New "UIStroke" {
-					Thickness = 2,
-					Color = borderColor,
-				},
-				bagScope:New "UIPadding" {
-					PaddingLeft = UDim.new(0, 8),
-					PaddingRight = UDim.new(0, 8),
-					PaddingTop = UDim.new(0, 4),
-					PaddingBottom = UDim.new(0, 4),
-				},
-				bagScope:New "Frame" {
-					Size = UDim2.new(1, -86, 1, 0),
-					BackgroundTransparency = 1,
-					[Fusion.Children] = {
-						bagScope:New "TextLabel" {
-							Size = UDim2.new(1, 0, 0, 20),
-							BackgroundTransparency = 1,
-							FontFace = Theme.Fonts.Heading,
-							Text = titleLine,
-							TextColor3 = if skillDef.isSlotExpander then Theme.Colors.AccentGold else Theme.Colors.TextPrimary,
-							TextSize = 13,
-							TextXAlignment = Enum.TextXAlignment.Left,
-							TextTruncate = Enum.TextTruncate.AtEnd,
-						},
-						bagScope:New "TextLabel" {
-							Position = UDim2.fromOffset(0, 20),
-							Size = UDim2.new(1, 0, 0, 26),
-							BackgroundTransparency = 1,
-							FontFace = Theme.Fonts.Body,
-							Text = descLine,
-							TextColor3 = Theme.Colors.TextSecondary,
-							TextSize = 11,
-							TextWrapped = true,
-							TextXAlignment = Enum.TextXAlignment.Left,
-							TextYAlignment = Enum.TextYAlignment.Top,
-						},
-					},
-				},
-				PixelButton(bagScope, {
-					Name = "EquipBtn",
-					Text = state:Text(bagScope, "skill_btn_equip"),
-					Variant = if skillDef.isSlotExpander then "gold" else "success",
-					AnchorPoint = Vector2.new(1, 0.5),
-					Position = UDim2.fromScale(1, 0.5),
-					Size = UDim2.fromOffset(76, 38),
-					MinHeight = 38,
-					TextSize = 12,
-					OnClick = function()
-						local curHero = Fusion.peek(selectedHeroInst)
-						if curHero then
-							local ok, err = state:EquipSkill(curHero.instanceId, skillDef.id)
-							if ok then
-								feedbackText:set("")
-							else
-								showError(err)
-							end
-						end
-					end,
-				}),
-			},
-		}
-	end)
-
 	local normalHeaderText = state:Text(scope, "skill_normal_slots", function(use)
 		local h = use(selectedHeroInst)
 		return {
@@ -465,9 +142,495 @@ local function TeamSkillModal(scope: Scope, params: TeamSkillModalParams, closeS
 		return { count = #use(skillBagList) }
 	end)
 
-	local teamHeaderText = state:Text(scope, "skill_team_list", function(use)
-		return { count = #use(teamList) }
+	-- The book the player tapped; if it has moved or left, the first book in the bag is shown instead
+	local selectedBook = scope:Value(nil :: SelectedBook?)
+	local shownBook = scope:Computed(function(use): SelectedBook?
+		local selected = use(selectedBook)
+		local hero = use(selectedHeroInst)
+		local bag = use(skillBagList)
+		if selected then
+			if selected.source == "normal" and hero and table.find(hero.normalSkills, selected.skillId) then
+				return selected
+			elseif selected.source == "expander" and hero and table.find(hero.expanderSkills, selected.skillId) then
+				return selected
+			elseif selected.source == "bag" and bag[selected.index] and bag[selected.index].skillId == selected.skillId then
+				return selected
+			end
+		end
+		return if bag[1] then { source = "bag" :: BookSource, index = 1, skillId = bag[1].skillId } else nil
 	end)
+
+	-- One square slot: an empty hole, a skill book, or a locked slot
+	local function bookSlot(
+		slotScope: Scope,
+		name: string,
+		order: number,
+		source: BookSource,
+		skillId: string?,
+		isLocked: boolean
+	): TextButton
+		local isKnown = skillId ~= nil and SkillData.ById[skillId] ~= nil
+		return slotScope:New "TextButton" {
+			Name = name,
+			Size = UDim2.fromOffset(SLOT, SLOT),
+			BackgroundTransparency = 1,
+			Text = "",
+			LayoutOrder = order,
+			[Fusion.OnEvent "Activated"] = function()
+				if isKnown and skillId then
+					AudioService.playSfx("click")
+					selectedBook:set({ source = source, index = order, skillId = skillId })
+					feedbackText:set("")
+				end
+			end,
+			[Fusion.Children] = PixelPanel(slotScope, {
+				Name = "Slot",
+				Frame = slotScope:Computed(function(use): string
+					if isLocked then
+						return "slot_lock"
+					end
+					local shown = use(shownBook)
+					local isShown = shown ~= nil and shown.source == source and shown.index == order
+					return if isShown then "slot_on" else "slot"
+				end),
+				Padding = 0,
+				Children = if isKnown or isLocked
+					then PixelIcon(slotScope, {
+						SkillId = if isKnown then skillId else nil,
+						Icon = "lock",
+						PixelScale = if isKnown then 3 else 2,
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Position = UDim2.fromScale(0.5, 0.5),
+					})
+					else nil,
+			}),
+		} :: TextButton
+	end
+
+	-- Hero tabs on the right edge of the book
+	local heroTabs = scope:ForValues(teamList, function(_use, tabScope, heroInst: RunHeroInstance)
+		local heroDef = HeroData.ById[heroInst.heroId]
+		local tab = UiSkin.FrameProps(tabScope, if heroDef then CLASS_TABS[heroDef.classId] else "hang_brown")
+		tab.Name = "Cloth"
+		tab.Size = UDim2.fromScale(1, 1)
+		return tabScope:New "TextButton" {
+			Name = "TeamHero_" .. heroInst.instanceId,
+			Size = UDim2.fromOffset(72, 50),
+			BackgroundTransparency = 1,
+			Text = "",
+			[Fusion.OnEvent "Activated"] = function()
+				AudioService.playSfx("click")
+				selectedInstanceId:set(heroInst.instanceId)
+				selectedBook:set(nil)
+				feedbackText:set("")
+			end,
+			[Fusion.Children] = tabScope:New "Frame" {
+				Name = "Slide",
+				-- The open hero's tab is pulled further out of the book
+				Position = tabScope:Computed(function(use)
+					local current = use(selectedHeroInst)
+					local isOpen = current ~= nil and current.instanceId == heroInst.instanceId
+					return UDim2.fromOffset(if isOpen then 0 else -14, 0)
+				end),
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				[Fusion.Children] = {
+					tabScope:New(if UiSkin.HasImage("ui_kit") then "ImageLabel" else "Frame")(tab),
+					tabScope:New "Frame" {
+						Name = "Portrait",
+						Position = UDim2.fromOffset(10, 0),
+						Size = UDim2.fromOffset(50, 46),
+						BackgroundTransparency = 1,
+						ClipsDescendants = true,
+						ZIndex = 2,
+						[Fusion.Children] = SpritePreview(tabScope, {
+							SpriteId = if heroDef then heroDef.spriteId else "hero_human_sword",
+							Anim = "Idle",
+							Facing = "right",
+							PixelScale = if heroDef and heroDef.classId == "tank" then 1 else 1.5,
+						}),
+					},
+				},
+			},
+		}
+	end)
+
+	-- Left page: slot rows. Closed normal slots stay visible with a lock.
+	local normalSlotsData = scope:Computed(function(use): { SlotEntry }
+		local hero = use(selectedHeroInst)
+		local open = if hero then GameClientService.GetHeroMaxNormalSlots(hero) else EconomyConfig.BaseSkillSlots
+		local slots: { SlotEntry } = {}
+		for i = 1, EconomyConfig.MaxNormalSkillSlots do
+			table.insert(slots, { index = i, skillId = if hero then hero.normalSkills[i] else nil, isLocked = i > open })
+		end
+		return slots
+	end)
+	local normalSlotViews = scope:ForValues(normalSlotsData, function(_use, slotScope, entry: SlotEntry)
+		return bookSlot(slotScope, "NormalSlot_" .. entry.index, entry.index, "normal", entry.skillId, entry.isLocked)
+	end)
+
+	local expanderSlotsData = scope:Computed(function(use): { SlotEntry }
+		local hero = use(selectedHeroInst)
+		local slots: { SlotEntry } = {}
+		for i = 1, EconomyConfig.MaxExpanderSkillSlots do
+			table.insert(slots, { index = i, skillId = if hero then hero.expanderSkills[i] else nil, isLocked = false })
+		end
+		return slots
+	end)
+	local expanderSlotViews = scope:ForValues(expanderSlotsData, function(_use, slotScope, entry: SlotEntry)
+		return bookSlot(slotScope, "ExpanderSlot_" .. entry.index, entry.index, "expander", entry.skillId, false)
+	end)
+
+	-- Right page: the bag always fills whole rows with empty slots
+	local bagSlotsData = scope:Computed(function(use): { SlotEntry }
+		local bag = use(skillBagList)
+		local count = math.max(MIN_BAG_SLOTS, math.ceil(#bag / BAG_COLUMNS) * BAG_COLUMNS)
+		local slots: { SlotEntry } = {}
+		for i = 1, count do
+			table.insert(slots, { index = i, skillId = if bag[i] then bag[i].skillId else nil, isLocked = false })
+		end
+		return slots
+	end)
+	local bagViews = scope:ForValues(bagSlotsData, function(_use, slotScope, entry: SlotEntry)
+		return bookSlot(slotScope, "BagSkill_" .. entry.index, entry.index, "bag", entry.skillId, false)
+	end)
+
+	-- Hero facts on the left page
+	local heroSpriteId = scope:Computed(function(use): string
+		local hero = use(selectedHeroInst)
+		local def = if hero then HeroData.ById[hero.heroId] else nil
+		return if def then def.spriteId else "hero_human_sword"
+	end)
+	local heroSpriteScale = scope:Computed(function(use): number
+		return if AssetRegistry.getBodySize(use(heroSpriteId)).X > 36 then 2 else 3
+	end)
+	local heroName = scope:Computed(function(use): string
+		local hero = use(selectedHeroInst)
+		local def = if hero then HeroData.ById[hero.heroId] else nil
+		return if def then Localization.t(use(state.Language), def.nameKey) else "-"
+	end)
+	local heroLevelText = state:Text(scope, "skill_hero_level", function(use)
+		local hero = use(selectedHeroInst)
+		return {
+			lv = if hero then hero.level else 1,
+			supply = if hero then GameClientService.GetHeroSupplyCost(hero) else 0,
+		}
+	end)
+
+	local function statRow(order: number, icon: string, labelKey: string, value: (use: any, hero: RunHeroInstance) -> string): Frame
+		return scope:New "Frame" {
+			Name = "Stat_" .. icon,
+			Position = UDim2.fromOffset(0, 52 + (order - 1) * 26),
+			Size = UDim2.new(1, 0, 0, 24),
+			BackgroundTransparency = 1,
+			[Fusion.Children] = {
+				PixelIcon(scope, { Icon = "tiny_" .. icon }),
+				PixelText(scope, {
+					Name = "Label",
+					Position = UDim2.fromOffset(30, 0),
+					Size = UDim2.new(0.5, -30, 1, 0),
+					Text = state:Text(scope, labelKey),
+					TextColor3 = Theme.Colors.InkSoft,
+					TextSize = 15,
+					TextXAlignment = Enum.TextXAlignment.Left,
+				}),
+				PixelText(scope, {
+					Name = "Value",
+					Position = UDim2.fromScale(0.5, 0),
+					Size = UDim2.fromScale(0.5, 1),
+					FontFace = Theme.Fonts.Heading,
+					Text = scope:Computed(function(use): string
+						local hero = use(selectedHeroInst)
+						return if hero then value(use, hero) else "-"
+					end),
+					TextSize = 15,
+					TextXAlignment = Enum.TextXAlignment.Right,
+				}),
+			},
+		} :: Frame
+	end
+
+	local function sectionTitle(text: Fusion.UsedAs<string>, y: number, icon: string?): { Instance }
+		return {
+			PixelText(scope, {
+				Position = UDim2.fromOffset(if icon then 40 else 0, y),
+				Size = UDim2.new(1, if icon then -40 else 0, 0, 24),
+				FontFace = Theme.Fonts.Heading,
+				Text = text,
+				TextSize = 16,
+				TextXAlignment = Enum.TextXAlignment.Left,
+			}),
+			if icon then PixelIcon(scope, { Icon = icon, Position = UDim2.fromOffset(0, y - 7) }) else nil,
+		} :: { any }
+	end
+
+	local function slotRow(name: string, y: number, views: any): Frame
+		return scope:New "Frame" {
+			Name = name,
+			Position = UDim2.fromOffset(0, y),
+			Size = UDim2.new(1, 0, 0, SLOT),
+			BackgroundTransparency = 1,
+			[Fusion.Children] = {
+				scope:New "UIListLayout" {
+					FillDirection = Enum.FillDirection.Horizontal,
+					SortOrder = Enum.SortOrder.LayoutOrder,
+					Padding = UDim.new(0, 4),
+				},
+				views,
+			},
+		} :: Frame
+	end
+
+	local leftPage = scope:New "Frame" {
+		Name = "LeftPage",
+		Position = UDim2.fromOffset(40, 26),
+		Size = UDim2.fromOffset(326, 380),
+		BackgroundTransparency = 1,
+		ZIndex = 2,
+		[Fusion.Children] = {
+			PixelPanel(scope, {
+				Name = "Portrait",
+				Frame = "dark_plain",
+				Size = UDim2.fromOffset(128, 128),
+				Padding = 6,
+				Children = scope:New "Frame" {
+					Size = UDim2.fromScale(1, 1),
+					BackgroundTransparency = 1,
+					ClipsDescendants = true,
+					[Fusion.Children] = {
+						scope:New "ImageLabel" {
+							Name = "Scene",
+							Size = UDim2.fromScale(1, 1),
+							BackgroundTransparency = 1,
+							Image = AssetRegistry.getImageId("m01a_forest_battle_ground"),
+							ImageColor3 = Color3.fromHex("#a8a8a8"),
+							ImageRectOffset = Vector2.new(120, 60),
+							ImageRectSize = Vector2.new(40, 40),
+							ResampleMode = Enum.ResamplerMode.Pixelated,
+							ZIndex = 1,
+						},
+						SpritePreview(scope, {
+							SpriteId = heroSpriteId,
+							Anim = "Idle",
+							Facing = "right",
+							PixelScale = heroSpriteScale,
+						}),
+					},
+				},
+			}),
+			scope:New "Frame" {
+				Name = "Facts",
+				Position = UDim2.fromOffset(142, 0),
+				Size = UDim2.new(1, -142, 0, 128),
+				BackgroundTransparency = 1,
+				[Fusion.Children] = {
+					PixelText(scope, {
+						Name = "HeroName",
+						Size = UDim2.new(1, 0, 0, 26),
+						FontFace = Theme.Fonts.Title,
+						Text = heroName,
+						TextSize = 19,
+						TextXAlignment = Enum.TextXAlignment.Left,
+					}),
+					PixelText(scope, {
+						Name = "Level",
+						Position = UDim2.fromOffset(0, 26),
+						Size = UDim2.new(1, 0, 0, 20),
+						Text = heroLevelText,
+						TextColor3 = Theme.Colors.InkSoft,
+						TextSize = 14,
+						TextXAlignment = Enum.TextXAlignment.Left,
+					}),
+					statRow(1, "heart", "hero_stat_hp", function(_use, hero)
+						return string.format("%d/%d", hero.currentHp, GameClientService.GetHeroMaxHp(hero))
+					end),
+					statRow(2, "sword", "hero_stat_atk", function(_use, hero)
+						local def = HeroData.ById[hero.heroId]
+						local growth = 1 + (hero.level - 1) * CombatConfig.AtkPerLevel
+						return if def then tostring(math.round(def.baseStats.atk * growth)) else "-"
+					end),
+					statRow(3, "target", "hero_stat_range", function(use, hero)
+						local def = HeroData.ById[hero.heroId]
+						return if def
+							then Localization.format(use(state.Language), "hero_stat_range_unit", { n = def.baseStats.range })
+							else "-"
+					end),
+				},
+			},
+			sectionTitle(normalHeaderText, 142),
+			slotRow("NormalRow", 170, normalSlotViews),
+			sectionTitle(expanderHeaderText, 258),
+			slotRow("ExpanderRow", 286, expanderSlotViews),
+		},
+	}
+
+	-- Description of the shown book, in the dark box on the right page
+	local shownSkill = scope:Computed(function(use): PassiveSkillDef?
+		local shown = use(shownBook)
+		return if shown then SkillData.ById[shown.skillId] else nil
+	end)
+	local shownIcon = scope:ForValues(
+		scope:Computed(function(use): { string }
+			local skill = use(shownSkill)
+			return if skill then { skill.id } else {}
+		end),
+		function(_use, iconScope, skillId: string)
+			return PixelIcon(iconScope, {
+				SkillId = skillId,
+				PixelScale = 3,
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.fromScale(0, 0.5),
+			})
+		end
+	)
+	local isEquipped = scope:Computed(function(use): boolean
+		local shown = use(shownBook)
+		return shown ~= nil and shown.source ~= "bag"
+	end)
+
+	local function onAction()
+		local shown = Fusion.peek(shownBook)
+		local hero = Fusion.peek(selectedHeroInst)
+		if not shown or not hero then
+			return
+		end
+		if shown.source == "bag" then
+			local ok, err = state:EquipSkill(hero.instanceId, shown.skillId)
+			if ok then
+				feedbackText:set("")
+			else
+				showError(err)
+			end
+			return
+		end
+		local ok, overflow = state:UnequipSkill(hero.instanceId, shown.skillId, shown.source == "expander")
+		if ok and overflow and #overflow > 0 then
+			feedbackIsError:set(false)
+			feedbackText:set(Localization.t(Fusion.peek(state.Language), "skill_unequip_notice"))
+		else
+			feedbackText:set("")
+		end
+	end
+
+	local rightPage = scope:New "Frame" {
+		Name = "RightPage",
+		Position = UDim2.fromOffset(450, 26),
+		Size = UDim2.fromOffset(334, 380),
+		BackgroundTransparency = 1,
+		ZIndex = 2,
+		[Fusion.Children] = {
+			sectionTitle(bagHeaderText, 0, "bag"),
+			scope:New "ScrollingFrame" {
+				Name = "BagScroll",
+				Position = UDim2.fromOffset(0, 32),
+				Size = UDim2.new(1, 0, 0, 2 * SLOT + 4),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				ScrollingDirection = Enum.ScrollingDirection.Y,
+				ScrollBarThickness = 4,
+				ScrollBarImageColor3 = Theme.Colors.InkSoft,
+				AutomaticCanvasSize = Enum.AutomaticSize.Y,
+				CanvasSize = UDim2.fromOffset(0, 0),
+				[Fusion.Children] = {
+					scope:New "UIGridLayout" {
+						CellSize = UDim2.fromOffset(SLOT, SLOT),
+						CellPadding = UDim2.fromOffset(4, 4),
+						FillDirectionMaxCells = BAG_COLUMNS,
+						SortOrder = Enum.SortOrder.LayoutOrder,
+					},
+					bagViews,
+				},
+			},
+			PixelPanel(scope, {
+				Name = "SkillInfo",
+				Position = UDim2.fromOffset(0, 202),
+				Size = UDim2.new(1, -4, 0, 112),
+				Padding = 12,
+				Children = {
+					shownIcon,
+					PixelText(scope, {
+						Name = "SkillName",
+						Position = UDim2.fromOffset(84, 0),
+						Size = UDim2.new(1, -84, 0, 24),
+						FontFace = Theme.Fonts.Heading,
+						Text = scope:Computed(function(use): string
+							local skill = use(shownSkill)
+							return if skill then getSkillDisplayName(use(state.Language), skill) else ""
+						end),
+						TextColor3 = Theme.Colors.AccentGold,
+						TextSize = 17,
+						TextXAlignment = Enum.TextXAlignment.Left,
+						TextTruncate = Enum.TextTruncate.AtEnd,
+					}),
+					PixelText(scope, {
+						Name = "Rarity",
+						Size = UDim2.new(1, 0, 0, 24),
+						Text = scope:Computed(function(use): string
+							local skill = use(shownSkill)
+							if not skill then
+								return ""
+							end
+							local lang = use(state.Language)
+							local rarity = Localization.t(lang, "rarity_" .. skill.rarity)
+							return if skill.isSlotExpander
+								then Localization.t(lang, "skill_expander_tag") .. " · " .. rarity
+								else rarity
+						end),
+						TextColor3 = scope:Computed(function(use): Color3
+							local skill = use(shownSkill)
+							return if skill then Theme.RarityLight[skill.rarity] else Theme.Colors.TextMuted
+						end),
+						TextSize = 13,
+						TextXAlignment = Enum.TextXAlignment.Right,
+					}),
+					PixelText(scope, {
+						Name = "SkillText",
+						Position = scope:Computed(function(use)
+							return if use(shownSkill) then UDim2.fromOffset(84, 26) else UDim2.fromOffset(0, 0)
+						end),
+						Size = scope:Computed(function(use)
+							return if use(shownSkill) then UDim2.new(1, -84, 1, -26) else UDim2.fromScale(1, 1)
+						end),
+						Text = scope:Computed(function(use): string
+							local skill = use(shownSkill)
+							if not skill then
+								return Localization.t(use(state.Language), "skill_bag_empty")
+							end
+							return skill.benefitTh .. (if skill.tradeoffTh then "\n" .. skill.tradeoffTh else "")
+						end),
+						TextColor3 = Theme.Colors.TextPrimary,
+						TextSize = 14,
+						TextWrapped = true,
+						TextXAlignment = Enum.TextXAlignment.Left,
+						TextYAlignment = Enum.TextYAlignment.Top,
+					}),
+				},
+			}),
+			PixelButton(scope, {
+				Name = "SkillActionBtn",
+				Icon = "book",
+				Text = scope:Computed(function(use): string
+					return Localization.t(use(state.Language), if use(isEquipped) then "skill_btn_unequip" else "skill_btn_equip")
+				end),
+				Variant = scope:Computed(function(use): PixelButton.ButtonVariant
+					return if use(isEquipped) then "danger" else "success"
+				end),
+				Disabled = scope:Computed(function(use): boolean
+					return use(shownSkill) == nil
+				end),
+				Position = UDim2.fromOffset(0, 320),
+				Size = UDim2.new(1, -4, 0, 58),
+				TextSize = 18,
+				OnClick = onAction,
+			}),
+		},
+	}
+
+	local fold = UiSkin.FrameProps(scope, "fold")
+	fold.Name = "Fold"
+	fold.AnchorPoint = Vector2.new(0.5, 0)
+	fold.Position = UDim2.fromScale(0.5, 0)
+	fold.Size = UDim2.new(0, 56, 1, 0)
 
 	return scope:New "Frame" {
 		Name = "TeamSkillModalRoot",
@@ -478,247 +641,95 @@ local function TeamSkillModal(scope: Scope, params: TeamSkillModalParams, closeS
 				Name = "Scrim",
 				Size = UDim2.fromScale(1, 1),
 				BackgroundColor3 = Theme.Colors.ModalScrim,
-				BackgroundTransparency = 0.30,
+				BackgroundTransparency = 0.25,
 				BorderSizePixel = 0,
 				AutoButtonColor = false,
 				Text = "",
 				[Fusion.OnEvent "Activated"] = closeSelf,
 			},
-			PixelPanel(scope, {
+			scope:New "Frame" {
 				Name = "Dialog",
 				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.48),
-				Size = UDim2.new(0.90, 0, 0.84, 0),
-				BackgroundColor3 = Theme.Colors.PanelBg,
-				BorderColor3 = Theme.Colors.AccentGold,
-				Padding = 14,
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromOffset(BOOK_SIZE.X, BOOK_SIZE.Y),
+				BackgroundTransparency = 1,
 				ZIndex = 5,
-				Children = {
-					scope:New "UISizeConstraint" {
-						MinSize = Vector2.new(540, 320),
-						MaxSize = Vector2.new(860, 480),
-					},
-					-- Header
-					scope:New "Frame" {
-						Name = "Header",
-						Size = UDim2.new(1, 0, 0, 42),
-						BackgroundTransparency = 1,
-						[Fusion.Children] = {
-							scope:New "TextLabel" {
-								Size = UDim2.new(1, -96, 1, 0),
-								BackgroundTransparency = 1,
-								FontFace = Theme.Fonts.Title,
-								Text = state:Text(scope, "skill_modal_title"),
-								TextColor3 = Theme.Colors.AccentGold,
-								TextSize = 20,
+				[Fusion.Children] = {
+					FitScale(scope, OUTER_SIZE),
+					PixelPanel(scope, {
+						Name = "TitleTab",
+						Frame = "tab_on",
+						Position = UDim2.fromOffset(46, 0),
+						Size = UDim2.fromOffset(180, 52),
+						Padding = 0,
+						ZIndex = 1,
+						Children = {
+							PixelIcon(scope, { Icon = "book", Position = UDim2.fromOffset(12, 6) }),
+							PixelText(scope, {
+								Position = UDim2.fromOffset(54, 4),
+								Size = UDim2.new(1, -62, 0, 40),
+								FontFace = Theme.Fonts.Heading,
+								Text = state:Text(scope, "skill_page_title"),
+								TextSize = 17,
 								TextXAlignment = Enum.TextXAlignment.Left,
-							},
-							PixelButton(scope, {
-								Name = "CloseBtn",
-								Text = state:Text(scope, "modal_close"),
-								Variant = "secondary",
-								AnchorPoint = Vector2.new(1, 0.5),
-								Position = UDim2.fromScale(1, 0.5),
-								Size = UDim2.fromOffset(84, 40),
-								MinHeight = 40,
-								TextSize = 14,
-								OnClick = closeSelf,
 							}),
 						},
-					},
-					-- Split Body: Left Team List (34%) | Right Slots + Bag (66%)
+					}),
 					scope:New "Frame" {
-						Name = "Body",
-						Position = UDim2.fromOffset(0, 50),
-						Size = UDim2.new(1, 0, 1, -50),
+						Name = "HeroTabs",
+						Position = UDim2.new(1, -8, 0, BOOK_TOP + 14),
+						Size = UDim2.fromOffset(72, 420),
 						BackgroundTransparency = 1,
+						ZIndex = 1,
 						[Fusion.Children] = {
-							-- Left: Team List
-							PixelPanel(scope, {
-								Name = "TeamColumn",
-								Size = UDim2.new(0.34, -6, 1, 0),
-								BackgroundColor3 = Theme.Colors.BgDeep,
-								Padding = 8,
-								Children = {
-									scope:New "TextLabel" {
-										Size = UDim2.new(1, 0, 0, 20),
-										BackgroundTransparency = 1,
-										FontFace = Theme.Fonts.Heading,
-										Text = teamHeaderText,
-										TextColor3 = Theme.Colors.TextSecondary,
-										TextSize = 12,
-										TextXAlignment = Enum.TextXAlignment.Left,
-									},
-									scope:New "ScrollingFrame" {
-										Name = "TeamScroll",
-										Position = UDim2.fromOffset(0, 24),
-										Size = UDim2.new(1, 0, 1, -24),
-										BackgroundTransparency = 1,
-										BorderSizePixel = 0,
-										ScrollBarThickness = 4,
-										AutomaticCanvasSize = Enum.AutomaticSize.Y,
-										CanvasSize = UDim2.fromOffset(0, 0),
-										[Fusion.Children] = {
-											scope:New "UIPadding" {
-												PaddingTop = UDim.new(0, 2),
-												PaddingBottom = UDim.new(0, 2),
-												PaddingLeft = UDim.new(0, 2),
-												PaddingRight = UDim.new(0, 2),
-											},
-											scope:New "UIListLayout" {
-												FillDirection = Enum.FillDirection.Vertical,
-												SortOrder = Enum.SortOrder.LayoutOrder,
-												Padding = UDim.new(0, 6),
-											},
-											teamCards,
-										},
-									},
-								},
-							}),
-							-- Right: Normal Slots (2..4) + Expander Slots (2) + Bag
-							scope:New "Frame" {
-								Name = "SkillColumn",
-								AnchorPoint = Vector2.new(1, 0),
-								Position = UDim2.fromScale(1, 0),
-								Size = UDim2.new(0.66, -6, 1, 0),
-								BackgroundTransparency = 1,
-								[Fusion.Children] = {
-									-- Top: Equipped Slots Panel
-									PixelPanel(scope, {
-										Name = "EquippedPanel",
-										Size = UDim2.new(1, 0, 0, 168),
-										BackgroundColor3 = Theme.Colors.BgDeep,
-										Padding = 8,
-										Children = {
-											scope:New "TextLabel" {
-												Size = UDim2.new(1, 0, 0, 18),
-												BackgroundTransparency = 1,
-												FontFace = Theme.Fonts.Heading,
-												Text = normalHeaderText,
-												TextColor3 = Theme.Colors.TextPrimary,
-												TextSize = 12,
-												TextXAlignment = Enum.TextXAlignment.Left,
-											},
-											scope:New "Frame" {
-												Name = "NormalRow",
-												Position = UDim2.fromOffset(0, 20),
-												Size = UDim2.new(1, 0, 0, 66),
-												BackgroundTransparency = 1,
-												[Fusion.Children] = {
-													scope:New "UIListLayout" {
-														FillDirection = Enum.FillDirection.Horizontal,
-														SortOrder = Enum.SortOrder.LayoutOrder,
-														Padding = UDim.new(0, 8),
-													},
-													normalSlotViews,
-												},
-											},
-											scope:New "TextLabel" {
-												Position = UDim2.fromOffset(0, 92),
-												Size = UDim2.new(1, 0, 0, 18),
-												BackgroundTransparency = 1,
-												FontFace = Theme.Fonts.Heading,
-												Text = expanderHeaderText,
-												TextColor3 = Theme.Colors.AccentGold,
-												TextSize = 12,
-												TextXAlignment = Enum.TextXAlignment.Left,
-											},
-											scope:New "Frame" {
-												Name = "ExpanderRow",
-												Position = UDim2.fromOffset(0, 112),
-												Size = UDim2.new(1, 0, 0, 38),
-												BackgroundTransparency = 1,
-												[Fusion.Children] = {
-													scope:New "UIListLayout" {
-														FillDirection = Enum.FillDirection.Horizontal,
-														SortOrder = Enum.SortOrder.LayoutOrder,
-														Padding = UDim.new(0, 8),
-													},
-													expanderSlotViews,
-												},
-											},
-										},
-									}),
-									-- Inline Feedback Strip
-									scope:New "TextLabel" {
-										Name = "Feedback",
-										Position = UDim2.fromOffset(0, 172),
-										Size = UDim2.new(1, 0, 0, 18),
-										BackgroundTransparency = 1,
-										FontFace = Theme.Fonts.Heading,
-										Text = feedbackText,
-										TextColor3 = scope:Computed(function(use)
-											return if use(feedbackIsError) then Theme.Colors.Danger else Theme.Colors.AccentCyan
-										end),
-										TextSize = 12,
-										TextXAlignment = Enum.TextXAlignment.Left,
-									},
-									-- Bottom: Skill Bag
-									PixelPanel(scope, {
-										Name = "BagPanel",
-										Position = UDim2.fromOffset(0, 194),
-										Size = UDim2.new(1, 0, 1, -194),
-										BackgroundColor3 = Theme.Colors.BgDeep,
-										Padding = 8,
-										Children = {
-											scope:New "TextLabel" {
-												Size = UDim2.new(1, 0, 0, 18),
-												BackgroundTransparency = 1,
-												FontFace = Theme.Fonts.Heading,
-												Text = bagHeaderText,
-												TextColor3 = Theme.Colors.TextSecondary,
-												TextSize = 12,
-												TextXAlignment = Enum.TextXAlignment.Left,
-											},
-											scope:New "TextLabel" {
-												Name = "EmptyBagMsg",
-												Position = UDim2.fromOffset(0, 26),
-												Size = UDim2.new(1, 0, 1, -26),
-												BackgroundTransparency = 1,
-												FontFace = Theme.Fonts.Body,
-												Text = state:Text(scope, "skill_bag_empty"),
-												TextColor3 = Theme.Colors.TextMuted,
-												TextSize = 13,
-												TextWrapped = true,
-												Visible = scope:Computed(function(use)
-													return #use(skillBagList) == 0
-												end),
-											},
-											scope:New "ScrollingFrame" {
-												Name = "BagScroll",
-												Position = UDim2.fromOffset(0, 22),
-												Size = UDim2.new(1, 0, 1, -22),
-												BackgroundTransparency = 1,
-												BorderSizePixel = 0,
-												ScrollBarThickness = 4,
-												AutomaticCanvasSize = Enum.AutomaticSize.Y,
-												CanvasSize = UDim2.fromOffset(0, 0),
-												Visible = scope:Computed(function(use)
-													return #use(skillBagList) > 0
-												end),
-												[Fusion.Children] = {
-													scope:New "UIPadding" {
-														PaddingTop = UDim.new(0, 2),
-														PaddingBottom = UDim.new(0, 2),
-														PaddingLeft = UDim.new(0, 2),
-														PaddingRight = UDim.new(0, 2),
-													},
-													scope:New "UIListLayout" {
-														FillDirection = Enum.FillDirection.Vertical,
-														SortOrder = Enum.SortOrder.LayoutOrder,
-														Padding = UDim.new(0, 6),
-													},
-													bagViews,
-												},
-											},
-										},
-									}),
-								},
+							scope:New "UIListLayout" {
+								FillDirection = Enum.FillDirection.Vertical,
+								SortOrder = Enum.SortOrder.LayoutOrder,
+								Padding = UDim.new(0, 1),
 							},
+							heroTabs,
 						},
 					},
+					PixelPanel(scope, {
+						Name = "Book",
+						Frame = "book",
+						Position = UDim2.fromOffset(0, BOOK_TOP),
+						Size = UDim2.new(1, 0, 1, -BOOK_TOP),
+						Padding = 0,
+						ZIndex = 2,
+						Children = {
+							scope:New(if UiSkin.HasImage("ui_kit") then "ImageLabel" else "Frame")(fold),
+							leftPage,
+							rightPage,
+						},
+					}),
+					-- Error or notice, over the free space beside the expander slots
+					PixelText(scope, {
+						Name = "Feedback",
+						Position = UDim2.fromOffset(40 + 2 * (SLOT + 4) + 8, BOOK_TOP + 26 + 286),
+						Size = UDim2.fromOffset(326 - 2 * (SLOT + 4) - 8, SLOT),
+						FontFace = Theme.Fonts.Heading,
+						Text = feedbackText,
+						TextColor3 = scope:Computed(function(use)
+							return if use(feedbackIsError) then Theme.Colors.InkDanger else Theme.Colors.InkSoft
+						end),
+						TextSize = 13,
+						TextWrapped = true,
+						TextXAlignment = Enum.TextXAlignment.Left,
+						ZIndex = 3,
+					}),
+					PixelButton(scope, {
+						Name = "CloseBtn",
+						Icon = "close",
+						Variant = "danger",
+						AnchorPoint = Vector2.new(1, 0),
+						Position = UDim2.new(1, 8, 0, BOOK_TOP - 22),
+						Size = UDim2.fromOffset(48, 48),
+						ZIndex = 4,
+						OnClick = closeSelf,
+					}),
 				},
-			}),
+			},
 		},
 	} :: Frame
 end

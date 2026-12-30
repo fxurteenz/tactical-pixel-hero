@@ -38,41 +38,65 @@ local Theme = {
 		EdgeFront = 300,
 	},
 
-	-- Pixel UI Palette (Ruin / Dimensional Rift Lobby Theme from MoodBoard.md)
+	-- UI palette: dark wood and leather for bars and tooltips, parchment for windows.
+	-- Light text (Text*) goes on dark frames, Ink* goes on parchment.
 	Colors = {
-		BackdropDark = Color3.fromHex("#120d1d"), -- Safe dark fill for ultra-wide >2.4:1 screens
-		BgDeep = Color3.fromHex("#1c142c"),
-		PanelBg = Color3.fromHex("#2c2242"),
-		PanelSurface = Color3.fromHex("#4c4066"),
-		PanelSurfaceAlt = Color3.fromHex("#3a2f52"),
-		BorderDefault = Color3.fromHex("#70648a"),
-		BorderLight = Color3.fromHex("#9b91b3"),
-		BorderDark = Color3.fromHex("#120d1d"),
+		BackdropDark = Color3.fromHex("#120b0a"), -- Safe dark fill for ultra-wide >2.4:1 screens
+		BgDeep = Color3.fromHex("#20130f"),
+		PanelBg = Color3.fromHex("#2b1b15"),
+		PanelSurface = Color3.fromHex("#6f5031"),
+		PanelSurfaceAlt = Color3.fromHex("#4a3324"),
+		BorderDefault = Color3.fromHex("#75492b"),
+		BorderLight = Color3.fromHex("#9a6a3e"),
+		BorderDark = Color3.fromHex("#170d0b"),
 
-		TextPrimary = Color3.fromHex("#f5f2fa"),
-		TextSecondary = Color3.fromHex("#b8b0c7"),
-		TextMuted = Color3.fromHex("#8a8494"),
-		TextDark = Color3.fromHex("#1c142c"),
+		TextPrimary = Color3.fromHex("#f6e8c8"),
+		TextSecondary = Color3.fromHex("#d8c4a0"),
+		TextMuted = Color3.fromHex("#b89c78"),
+		TextDark = Color3.fromHex("#2a160c"),
 
-		AccentGold = Color3.fromHex("#ecc048"),
+		Paper = Color3.fromHex("#a6804e"),
+		PaperInset = Color3.fromHex("#987345"),
+		Ink = Color3.fromHex("#1d0e07"),
+		InkSoft = Color3.fromHex("#472c17"),
+		InkDanger = Color3.fromHex("#6e1512"),
+		InkSuccess = Color3.fromHex("#1c3f14"),
+
+		AccentGold = Color3.fromHex("#f0c860"),
 		AccentOrange = Color3.fromHex("#e89048"),
-		AccentCyan = Color3.fromHex("#74c8d8"),
-		AccentPurple = Color3.fromHex("#8c5c98"),
+		AccentCyan = Color3.fromHex("#8cc8d8"),
+		AccentPurple = Color3.fromHex("#b06cc0"),
 
-		Success = Color3.fromHex("#56b86a"),
-		SuccessDark = Color3.fromHex("#2f6e3d"),
-		Danger = Color3.fromHex("#d64545"),
-		DangerDark = Color3.fromHex("#7a2222"),
-		Disabled = Color3.fromHex("#5a5566"),
-		DisabledText = Color3.fromHex("#9a94a6"),
+		Success = Color3.fromHex("#8cc05c"),
+		SuccessDark = Color3.fromHex("#3a5a2a"),
+		Danger = Color3.fromHex("#e0604c"),
+		DangerDark = Color3.fromHex("#742626"),
+		Disabled = Color3.fromHex("#574c46"),
+		DisabledText = Color3.fromHex("#b8aca0"),
 
-		ModalScrim = Color3.fromHex("#0c0814"),
+		ModalScrim = Color3.fromHex("#0d0706"),
 
 		-- Pattern Grid cell colors
-		GridEmpty = Color3.fromHex("#241c36"),
+		GridEmpty = Color3.fromHex("#4a3324"),
 		GridHero = Color3.fromHex("#4b8fd8"),
-		GridHitPrimary = Color3.fromHex("#e85d48"),
+		GridHitPrimary = Color3.fromHex("#c8402f"),
 		GridHitSecondary = Color3.fromHex("#e89048"),
+	},
+
+	-- Skill rarity names on parchment
+	RarityInk = {
+		common = Color3.fromHex("#472c17"),
+		rare = Color3.fromHex("#173f6c"),
+		epic = Color3.fromHex("#6c1f62"),
+		legendary = Color3.fromHex("#7a3a08"),
+	},
+
+	-- Skill rarity names on dark frames
+	RarityLight = {
+		common = Color3.fromHex("#b8aca0"),
+		rare = Color3.fromHex("#7cb4e8"),
+		epic = Color3.fromHex("#e08cd0"),
+		legendary = Color3.fromHex("#f0c860"),
 	},
 
 	-- Map Palettes (from MoodBoard.md)
@@ -119,12 +143,12 @@ local Theme = {
 		},
 	},
 
-	-- Thai-friendly crisp fonts on Roblox (swap to custom pixel Thai font later in one place)
+	-- Kanit (Creator Store font 12187373592) has both Thai and Latin letters
 	Fonts = {
-		Title = Font.fromEnum(Enum.Font.BuilderSansExtraBold),
-		Heading = Font.fromEnum(Enum.Font.BuilderSansBold),
-		Body = Font.fromEnum(Enum.Font.BuilderSansMedium),
-		Mono = Font.fromEnum(Enum.Font.Code),
+		Title = Font.new("rbxassetid://12187373592", Enum.FontWeight.SemiBold),
+		Heading = Font.new("rbxassetid://12187373592", Enum.FontWeight.Medium),
+		Body = Font.new("rbxassetid://12187373592", Enum.FontWeight.Regular),
+		Mono = Font.new("rbxassetid://12187373592", Enum.FontWeight.Regular), -- short numbers and stats
 	},
 
 	-- UI Sizing & Mobile Ergonomics
@@ -138,13 +162,8 @@ local Theme = {
 		SafeMarginY = 10,
 	},
 
-	-- 9-Slice metadata placeholder for future Pixel Art UI swap
-	NineSlice = {
-		PanelImageId = "", -- Fill rbxassetid:// when Pixel UI kit is uploaded
-		PanelSliceCenter = Rect.new(4, 4, 20, 20),
-		ButtonImageId = "",
-		ButtonSliceCenter = Rect.new(4, 4, 20, 20),
-	},
+	-- UI art is drawn at 1 px and shown at this scale; piece positions are in UiSheet.luau
+	UiPixelScale = 2,
 }
 
 return table.freeze(Theme)
