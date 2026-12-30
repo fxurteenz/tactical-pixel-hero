@@ -53,7 +53,8 @@ tactical hero/
     │       │   ├── CombatConfig.luau   # กติกาไฟต์ร่วม: ระเบิดพลัง, คิวอัลติ 1.2 วินาที, ค่าต่อเลเวล
     │       │   └── EconomyConfig.luau  # ค่าคงที่ราคา, เสบียง, รางวัลเงินถาวร, Robux Product IDs
     │       ├── Combat/
-    │       │   └── Targeting.luau      # เลือกเป้าใกล้สุด, นับระยะเฉียง, มุมยิง (ใช้ร่วม Server/Client)
+    │       │   ├── Targeting.luau      # เลือกเป้าใกล้สุด, นับระยะเฉียง, มุมยิง (ใช้ร่วม Server/Client)
+    │       │   └── CombatSimulator.luau # คำนวณทั้งไฟต์แล้วคืน CombatReplayLog (Pure Luau ให้ Server เรียกได้เลย)
     │       └── Data/
     │           ├── HeroData.luau       # ข้อมูลฮีโร่ 25 ตัว (5 เผ่า × 5 คลาส)
     │           ├── SkillData.luau      # ข้อมูลสกิลติดตัว 36 ชิ้น (ติดแท็ก mvp = true 13 ชิ้น)
@@ -72,7 +73,9 @@ tactical hero/
     │       │   ├── SpritePlayer.luau       # เล่น Spritesheet 60 FPS + Flip + Wireframe Fallback
     │       │   ├── UnitStatusBar.luau      # หลอดเลือด + แสตคอัลติเหนือหัวยูนิตในไฟต์
     │       │   ├── ScreenManager.luau      # State Machine สลับ Screen, Modal Stack, Transition
-    │       │   └── ObjectPool.luau         # พูลรีไซเคิล VFX / หยดเลือด / ตัวเลขดาเมจ (M2+)
+    │       │   └── ObjectPool.luau         # พูลรีไซเคิล VFX / หยดเลือด / ตัวเลขดาเมจ
+    │       │   ├── BattleReplayPlayer.luau # เล่นภาพไฟต์จาก CombatReplayLog
+    │       │   ├── CombatVfxData.luau      # จังหวะเข้าเป้า กระสุน และลำดับภาพอัลติของแต่ละตัว
     │       └── UI/
     │           ├── AppState.luau           # ศูนย์รวม Fusion Values ฝั่ง Client
     │           ├── ShortScreen.luau        # สถานะจอเตี้ย (มือถือแนวนอน) ใช้ปรับผังหน้าจอ
@@ -92,6 +95,7 @@ tactical hero/
     │               ├── BootScreen.luau
     │               ├── MainMenuScreen.luau
     │               ├── HeroBrowserScreen.luau
+    │               ├── BattleScreen.luau      # Replay ไฟต์ + สรุปผล
     │               └── RunEntryStubScreen.luau # จุดเชื่อมต่อ Milestone 2 (RouteMapScreen)
     │
     └── ServerScriptService/            # เริ่มเชื่อมต่อเต็มรูปแบบใน Milestone 2–4
@@ -101,9 +105,7 @@ tactical hero/
             │   ├── ProfileService.luau     # DataStore + ActiveRunSnapshot
             │   ├── EconomyService.luau     # ซื้อฮีโร่ถาวร + ProcessReceipt (Robux)
             │   ├── RunService.luau         # สร้าง/อัปเดต/จบ Run + Seeded Map & Shop RNG
-            │   └── CombatService.luau      # รัน Deterministic Simulator แล้วคืน ReplayLog
-            └── Simulation/
-                └── CombatSimulator.luau    # ลอจิกไฟต์ 15×7 ล้วน (Pure Luau, เทสแยกได้)
+            │   └── CombatService.luau      # เรียก Shared/Combat/CombatSimulator แล้วคืน ReplayLog
 ```
 
 ### กติกาการตั้งชื่อไฟล์ Script ใน Roblox Studio
@@ -306,20 +308,20 @@ export type PlayerProfile = {
 ```
 
 ### 4.4 `CombatInput` & `CombatReplayLog` (Server → Client Replay Contract)
-เมื่อผู้เล่นกด "เริ่มสู้" Client ส่งเฉพาะการจัดวาง Server คำนวณทั้งไฟต์ (สูงสุด 60 วินาที, Fixed Timestep เช่น `0.1s` = 600 ticks) แล้วคืน Log กลับให้ Client เล่นแอนิเมชัน:
+เมื่อผู้เล่นกด "เริ่มสู้" Client ส่งเฉพาะการจัดวาง Server คำนวณทั้งไฟต์ (สูงสุด 60 วินาที, Fixed Timestep `0.05s` = 1200 ticks) แล้วคืน Log กลับให้ Client เล่นแอนิเมชัน:
 
 ```lua
 export type CombatPlacement = {
     instanceId: string,
-    col: number,                    -- 0..4 เท่านั้น (Server ต้องตรวจ!)
-    row: number,                    -- 0..4 เท่านั้น
+    col: number,                    -- 0..6 เท่านั้น (Server ต้องตรวจ!)
+    row: number,                    -- 0..6 เท่านั้น
 }
 
 export type CombatEvent =
-    | { t: number, kind: "Move", unitId: string, toCol: number, toRow: number }
+    | { t: number, kind: "Move", unitId: string, toCol: number, toRow: number, duration: number }
     | { t: number, kind: "BurstStart", unitId: string, duration: number }
-    | { t: number, kind: "Attack", attackerId: string, targetIds: { string }, isUlt: boolean }
-    | { t: number, kind: "Damage", sourceId: string, targetId: string, amount: number, hpAfter: number }
+    | { t: number, kind: "Attack", attackerId: string, targetIds: { string }, isUlt: boolean, interval: number }
+    | { t: number, kind: "Damage", sourceId: string, targetId: string, amount: number, hpAfter: number, isUlt: boolean }
     | { t: number, kind: "Heal", sourceId: string, targetId: string, amount: number, hpAfter: number }
     | { t: number, kind: "StackChange", unitId: string, stacks: number, maxStacks: number }
     | { t: number, kind: "UnitDied", unitId: string }
@@ -331,6 +333,15 @@ export type UnitCombatSummary = {
     healingDone: number,
     kills: number,
     survived: boolean,
+    hpAfter: number,
+    maxHp: number,
+}
+
+export type CombatUnitInfo = {      -- ทุกตัวตอนเริ่มไฟต์
+    unitId: string, side: "hero" | "enemy", defId: string,
+    col: number, row: number, gridSpan: number,
+    hp: number, maxHp: number,
+    ultStacks: number,              -- 0 = ไม่มีอัลติ
 }
 
 export type CombatReplayLog = {
@@ -339,6 +350,7 @@ export type CombatReplayLog = {
     duration: number,               -- 0..60 วินาที
     events: { CombatEvent },
     summary: { UnitCombatSummary },
+    units: { CombatUnitInfo },
     rewards: {
         runGold: number,
         expPerHero: { [string]: number },
@@ -367,6 +379,7 @@ Client **ห้าม** ยิง RemoteEvent/RemoteFunction กระจาย�
 - `SelectMapNode(nodeId: string)` — ตรวจว่าโหนดเชื่อมต่อจากตำแหน่งปัจจุบันจริง
 - `EquipSkill(heroInstanceId, skillId, slotType)` / `UnequipSkill(...)` — ตรวจเฉพาะนอกไฟต์, ห้ามชื่อซ้ำ, ถอดสกิลเปิดช่องแล้วคืนสกิลในช่องที่ปิดเข้า `skillBag` อัตโนมัติ
 - `SubmitBattlePlacement(placements: { CombatPlacement })` — ตรวจเสบียง (`supplyUsed <= supplyCap`), พิกัด `0..6`, คำนวณไฟต์, เซฟผล, คืน `CombatReplayLog`
+- `CompleteBattle()` — เรียกหลังดูไฟต์จบ: ถ้าชนะ บวกเงินและ EXP, เก็บเลือดที่เหลือ, ฮีโร่ที่ล้มกลับมาด้วยเลือด 25% แล้วกลับแผนที่ ระหว่าง phase `battle_resolved` ห้าม `ReturnToMap` / `SelectMapNode` และถ้าออกกลางไฟต์ `ResumeRun` จะเล่น `replayLog` เดิม
 - `RetryAfterDefeat(currency: "permanent_gold" | "robux")` — หัก `30 เงินถาวร` หรือเปิดจ่าย `19 Robux`, คืนเลือดฮีโร่กลับเป็น `preBattleHp`, เปลี่ยน phase เป็น `"battle_prep"`
 - `BuyShopItem(offerId)` / `ToggleLockShopItem(offerId)` / `ResolveEventChoice(choiceId)`
 

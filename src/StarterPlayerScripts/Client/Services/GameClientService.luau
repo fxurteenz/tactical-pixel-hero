@@ -17,6 +17,8 @@ local Theme = require(ReplicatedStorage.Shared.Config.Theme)
 local HeroData = require(ReplicatedStorage.Shared.Data.HeroData)
 local SkillData = require(ReplicatedStorage.Shared.Data.SkillData)
 local StageData = require(ReplicatedStorage.Shared.Data.StageData)
+local EnemyData = require(ReplicatedStorage.Shared.Data.EnemyData)
+local CombatSimulator = require(ReplicatedStorage.Shared.Combat.CombatSimulator)
 local MapGenerator = require(ReplicatedStorage.Shared.Data.MapGenerator)
 
 type PlayerProfile = Types.PlayerProfile
@@ -27,6 +29,8 @@ type PlayerSettingsPatch = Types.PlayerSettingsPatch
 type TopUpPackId = Types.TopUpPackId
 type CombatPlacement = Types.CombatPlacement
 type MapNodeDef = Types.MapNodeDef
+type StageDef = Types.StageDef
+type CombatReplayLog = Types.CombatReplayLog
 type ApiResult<T> = Types.ApiResult<T>
 
 local function deepCopy<T>(value: T): T
@@ -360,11 +364,18 @@ function GameClientService.SelectMapNode(nodeId: string): ApiResult<{ node: MapN
 		return { ok = false, errorCode = "INVALID_NODE" }
 	end
 
+	if run.phase == "battle_resolved" then
+		return { ok = false, errorCode = "IN_COMBAT" }
+	end
+
 	local statuses = MapGenerator.getNodeStatuses(graph, run)
 	if statuses[nodeId] ~= "open" and statuses[nodeId] ~= "current" then
 		return { ok = false, errorCode = "NODE_NOT_OPEN" }
 	end
 
+	if run.currentNodeId ~= node.id then
+		run.pendingBattle = nil -- placements kept for a retry belong to the other stage
+	end
 	run.currentNodeId = node.id
 	run.stageNumber = node.stage
 
@@ -391,6 +402,9 @@ function GameClientService.ReturnToMap(): ApiResult<{ profile: PlayerProfile }>
 	local run = _mockProfile.activeRun
 	if not run then
 		return { ok = false, errorCode = "NO_ACTIVE_RUN" }
+	end
+	if run.phase == "battle_resolved" then
+		return { ok = false, errorCode = "IN_COMBAT" }
 	end
 	run.phase = "map"
 	return {
@@ -544,6 +558,204 @@ function GameClientService.ResolveMockNonCombatNode(grantType: "skill" | "gold")
 	}
 end
 
+-- Placement rules from ARCHITECTURE_CONTRACT 5.2; returns an error code, or nil when the placement is allowed
+local function validatePlacements(run: ActiveRunSnapshot, placements: { CombatPlacement }): string?
+	if #placements == 0 then
+		return "NO_UNITS_DEPLOYED"
+	end
+	local supplyUsed = 0
+	local usedHeroes: { [string]: boolean } = {}
+	local usedCells: { [string]: boolean } = {}
+	for _, p in ipairs(placements) do
+		if p.col ~= math.floor(p.col) or p.row ~= math.floor(p.row) then
+			return "INVALID_PLACEMENT"
+		end
+		if p.col < 0 or p.col > Theme.Stage.HeroMaxCol or p.row < 0 or p.row >= Theme.Stage.GridRows then
+			return "INVALID_PLACEMENT"
+		end
+		local cellKey = p.col .. "_" .. p.row
+		if usedHeroes[p.instanceId] or usedCells[cellKey] then
+			return "INVALID_PLACEMENT"
+		end
+		usedHeroes[p.instanceId] = true
+		usedCells[cellKey] = true
+
+		local inst = findHeroInstance(run, p.instanceId)
+		if not inst then
+			return "HERO_NOT_FOUND"
+		end
+		supplyUsed += GameClientService.GetHeroSupplyCost(inst)
+	end
+	if supplyUsed > run.supplyCap then
+		return "SUPPLY_EXCEEDED"
+	end
+	return nil
+end
+
+local function grantExp(inst: RunHeroInstance, amount: number)
+	inst.exp += amount
+	local expNeeded = inst.level * 40
+	while inst.exp >= expNeeded and inst.level < EconomyConfig.MaxHeroLevel do
+		inst.exp -= expNeeded
+		inst.level += 1
+		expNeeded = inst.level * 40
+	end
+end
+
+local function runSimulation(
+	run: ActiveRunSnapshot,
+	stageDef: StageDef,
+	placements: { CombatPlacement }
+): CombatReplayLog
+	local heroes: { CombatSimulator.HeroInput } = {}
+	for _, p in ipairs(placements) do
+		local inst = findHeroInstance(run, p.instanceId)
+		local def = if inst then HeroData.ById[inst.heroId] else nil
+		if inst and def then
+			table.insert(heroes, {
+				unitId = inst.instanceId,
+				def = def,
+				level = inst.level,
+				hp = inst.currentHp,
+				maxHp = GameClientService.GetHeroMaxHp(inst),
+				col = p.col,
+				row = p.row,
+			})
+		end
+	end
+	local enemies: { CombatSimulator.EnemyInput } = {}
+	for i, spawn in ipairs(stageDef.enemies) do
+		local def = EnemyData.ById[spawn.enemyId]
+		if def then
+			table.insert(enemies, { unitId = "enemy_" .. i, def = def, col = spawn.col, row = spawn.row })
+		end
+	end
+
+	local log = CombatSimulator.run(heroes, enemies)
+	if log.won then
+		local expPerHero: { [string]: number } = {}
+		for _, p in ipairs(placements) do
+			expPerHero[p.instanceId] = stageDef.rewardExp
+		end
+		log.rewards = { runGold = stageDef.rewardGold, expPerHero = expPerHero }
+	end
+	return log
+end
+
+-- Decides the whole fight at once and stores it, so leaving mid-fight replays the same fight.
+-- HP, gold and EXP change in CompleteBattle, after the player has watched it.
+function GameClientService.SubmitBattlePlacement(
+	placements: { CombatPlacement }
+): ApiResult<{ replayLog: CombatReplayLog, profile: PlayerProfile }>
+	local run = _mockProfile.activeRun
+	if not run then
+		return { ok = false, errorCode = "NO_ACTIVE_RUN" }
+	end
+	if run.phase ~= "battle_prep" then
+		return { ok = false, errorCode = "NOT_IN_BATTLE_PREP" }
+	end
+	local stageDef = StageData.getStage(run.stageNumber)
+	if stageDef.isBossStage then
+		return { ok = false, errorCode = "BOSS_NOT_READY" } -- bosses are not designed yet; the mock dialog handles them
+	end
+	local errorCode = validatePlacements(run, placements)
+	if errorCode then
+		return { ok = false, errorCode = errorCode }
+	end
+
+	local preBattleHp: { [string]: number } = {}
+	for _, inst in ipairs(run.team) do
+		preBattleHp[inst.instanceId] = inst.currentHp
+	end
+	local placementById: { [string]: { col: number, row: number } } = {}
+	for _, p in ipairs(placements) do
+		placementById[p.instanceId] = { col = p.col, row = p.row }
+	end
+
+	local log = runSimulation(run, stageDef, placements)
+	run.pendingBattle = {
+		stageSeed = run.seed + run.stageNumber,
+		preBattleHp = preBattleHp,
+		placements = placementById,
+		replayLog = log,
+	}
+	run.phase = "battle_resolved"
+
+	return {
+		ok = true,
+		data = { replayLog = deepCopy(log), profile = deepCopy(_mockProfile) },
+	}
+end
+
+-- Applies a won fight and returns to the map. After a loss the player retries (RetryAfterDefeat) or ends the run.
+function GameClientService.CompleteBattle(): ApiResult<{ profile: PlayerProfile }>
+	local run = _mockProfile.activeRun
+	if not run then
+		return { ok = false, errorCode = "NO_ACTIVE_RUN" }
+	end
+	local log = if run.pendingBattle then run.pendingBattle.replayLog else nil
+	if run.phase ~= "battle_resolved" or not log then
+		return { ok = false, errorCode = "NO_BATTLE_RESULT" }
+	end
+	if not log.won then
+		return { ok = false, errorCode = "BATTLE_LOST" }
+	end
+
+	local rewards = log.rewards
+	if rewards then
+		run.runGold += rewards.runGold
+	end
+	for _, summary in ipairs(log.summary) do
+		local inst = findHeroInstance(run, summary.unitId)
+		if inst then
+			if rewards then
+				grantExp(inst, rewards.expPerHero[inst.instanceId] or 0)
+			end
+			local maxHp = GameClientService.GetHeroMaxHp(inst)
+			inst.currentHp = if summary.survived
+				then math.clamp(math.round(summary.hpAfter), 1, maxHp)
+				else math.round(maxHp * EconomyConfig.FallenHeroReturnHpRatio)
+		end
+	end
+
+	markCurrentNodeCleared(run)
+	return {
+		ok = true,
+		data = { profile = deepCopy(_mockProfile) },
+	}
+end
+
+-- Same stage again with the HP from before the fight; the player may rearrange first
+function GameClientService.RetryAfterDefeat(currency: "permanent_gold" | "robux"): ApiResult<{ profile: PlayerProfile }>
+	local run = _mockProfile.activeRun
+	if not run then
+		return { ok = false, errorCode = "NO_ACTIVE_RUN" }
+	end
+	local pending = run.pendingBattle
+	local log = if pending then pending.replayLog else nil
+	if run.phase ~= "battle_resolved" or not pending or not log or log.won then
+		return { ok = false, errorCode = "NOT_DEFEATED" }
+	end
+	if currency == "robux" then
+		return { ok = false, errorCode = "PRODUCT_ID_NOT_CONFIGURED" }
+	end
+	if _mockProfile.permanentGold < EconomyConfig.RetryPermanentGoldCost then
+		return { ok = false, errorCode = "INSUFFICIENT_GOLD" }
+	end
+
+	_mockProfile.permanentGold -= EconomyConfig.RetryPermanentGoldCost
+	for _, inst in ipairs(run.team) do
+		inst.currentHp = pending.preBattleHp[inst.instanceId] or inst.currentHp
+	end
+	pending.replayLog = nil
+	run.phase = "battle_prep"
+	return {
+		ok = true,
+		data = { profile = deepCopy(_mockProfile) },
+	}
+end
+
+-- Boss stages only, until the bosses are designed
 function GameClientService.MockCompleteBattle(
 	won: boolean,
 	placements: { CombatPlacement }
@@ -552,24 +764,9 @@ function GameClientService.MockCompleteBattle(
 	if not run then
 		return { ok = false, errorCode = "NO_ACTIVE_RUN" }
 	end
-
-	-- Validate placements & supply cap identically to Server Contract
-	if #placements == 0 then
-		return { ok = false, errorCode = "NO_UNITS_DEPLOYED" }
-	end
-	local supplyUsed = 0
-	for _, p in ipairs(placements) do
-		if p.col < 0 or p.col > Theme.Stage.HeroMaxCol or p.row < 0 or p.row >= Theme.Stage.GridRows then
-			return { ok = false, errorCode = "INVALID_PLACEMENT" }
-		end
-		local inst = findHeroInstance(run, p.instanceId)
-		if not inst then
-			return { ok = false, errorCode = "HERO_NOT_FOUND" }
-		end
-		supplyUsed += GameClientService.GetHeroSupplyCost(inst)
-	end
-	if supplyUsed > run.supplyCap then
-		return { ok = false, errorCode = "SUPPLY_EXCEEDED" }
+	local errorCode = validatePlacements(run, placements)
+	if errorCode then
+		return { ok = false, errorCode = errorCode }
 	end
 
 	if not won then
@@ -587,13 +784,7 @@ function GameClientService.MockCompleteBattle(
 	for _, p in ipairs(placements) do
 		local inst = findHeroInstance(run, p.instanceId)
 		if inst then
-			inst.exp += stageDef.rewardExp
-			local expNeeded = inst.level * 40
-			while inst.exp >= expNeeded and inst.level < EconomyConfig.MaxHeroLevel do
-				inst.exp -= expNeeded
-				inst.level += 1
-				expNeeded = inst.level * 40
-			end
+			grantExp(inst, stageDef.rewardExp)
 			local maxHp = GameClientService.GetHeroMaxHp(inst)
 			inst.currentHp = math.max(math.round(maxHp * 0.25), inst.currentHp - math.round(maxHp * 0.12))
 		end

@@ -18,6 +18,8 @@ export type Aim = {
 	rotation: number,
 }
 
+export type Cell = { col: number, row: number }
+
 local Targeting = {}
 
 -- Gap between two spans on one axis; 0 when they share a column or row
@@ -94,6 +96,34 @@ function Targeting.getAim(unit: TargetUnit, target: TargetUnit): Aim
 		return { facing = "left", rotation = math.deg(math.atan2(-dy, -dx)) }
 	end
 	return { facing = "right", rotation = math.deg(math.atan2(dy, dx)) }
+end
+
+-- The 8 tiles around a one-tile unit, clockwise from the right
+local RING: { { number } } = { { 1, 0 }, { 1, 1 }, { 0, 1 }, { -1, 1 }, { -1, 0 }, { -1, -1 }, { 0, -1 }, { 1, -1 } }
+
+-- Tile of `target` closest to `unit` (the target's own tile unless it is a 2x2 boss)
+function Targeting.getNearestCell(unit: TargetUnit, target: TargetUnit): Cell
+	local span = (target.gridSpan or 1) - 1
+	return {
+		col = math.clamp(unit.col, target.col, target.col + span),
+		row = math.clamp(unit.row, target.row, target.row + span),
+	}
+end
+
+-- Three neighbouring tiles on the side facing an adjacent target, for wide melee swings. The middle one comes first.
+function Targeting.getArcCells(unit: TargetUnit, target: TargetUnit): { Cell }
+	local cell = Targeting.getNearestCell(unit, target)
+	for i, offset in ipairs(RING) do
+		if cell.col - unit.col == offset[1] and cell.row - unit.row == offset[2] then
+			local cells: { Cell } = {}
+			for _, turn in ipairs({ 0, -1, 1 }) do
+				local side = RING[(i - 1 + turn) % #RING + 1]
+				table.insert(cells, { col = unit.col + side[1], row = unit.row + side[2] })
+			end
+			return cells
+		end
+	end
+	return { cell }
 end
 
 -- Tiles a one-tile unit at (col, row) can hit on a cols x rows board, without its own tile

@@ -140,10 +140,10 @@ export type CombatPlacement = {
 }
 
 export type CombatEvent =
-	| { t: number, kind: "Move", unitId: string, toCol: number, toRow: number }
+	| { t: number, kind: "Move", unitId: string, toCol: number, toRow: number, duration: number }
 	| { t: number, kind: "BurstStart", unitId: string, duration: number }
-	| { t: number, kind: "Attack", attackerId: string, targetIds: { string }, isUlt: boolean }
-	| { t: number, kind: "Damage", sourceId: string, targetId: string, amount: number, hpAfter: number }
+	| { t: number, kind: "Attack", attackerId: string, targetIds: { string }, isUlt: boolean, interval: number }
+	| { t: number, kind: "Damage", sourceId: string, targetId: string, amount: number, hpAfter: number, isUlt: boolean }
 	| { t: number, kind: "Heal", sourceId: string, targetId: string, amount: number, hpAfter: number }
 	| { t: number, kind: "StackChange", unitId: string, stacks: number, maxStacks: number }
 	| { t: number, kind: "UnitDied", unitId: string }
@@ -155,6 +155,20 @@ export type UnitCombatSummary = {
 	healingDone: number,
 	kills: number,
 	survived: boolean,
+	hpAfter: number,
+	maxHp: number,
+}
+
+export type CombatUnitInfo = {
+	unitId: string,
+	side: "hero" | "enemy",
+	defId: string, -- HeroDef.id or EnemyDef.id
+	col: number,
+	row: number,
+	gridSpan: number,
+	hp: number,
+	maxHp: number,
+	ultStacks: number, -- 0 = no ultimate
 }
 
 export type CombatReplayLog = {
@@ -163,6 +177,7 @@ export type CombatReplayLog = {
 	duration: number,
 	events: { CombatEvent },
 	summary: { UnitCombatSummary },
+	units: { CombatUnitInfo }, -- everyone at the start of the fight, heroes first
 	rewards: {
 		runGold: number,
 		expPerHero: { [string]: number },
@@ -279,7 +294,7 @@ export type ApiResult<T> = {
 	errorCode: string?,
 }
 
-export type ScreenName = "Boot" | "MainMenu" | "HeroBrowser" | "RouteMap" | "WalkTransition" | "BattlePrep"
+export type ScreenName = "Boot" | "MainMenu" | "HeroBrowser" | "RouteMap" | "WalkTransition" | "BattlePrep" | "Battle"
 export type HeroBrowserMode = "roster" | "starter_select"
 export type ModalName = "Settings" | "CurrencyShop" | "Confirm" | "HeroDetail" | "TeamSkill" | "RunNode"
 

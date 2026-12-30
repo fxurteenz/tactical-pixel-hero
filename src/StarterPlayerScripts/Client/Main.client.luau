@@ -1,12 +1,13 @@
 --!strict
 -- Single Client Entry Point (LocalScript in StarterPlayerScripts/Client/Main).
 -- Wires Milestone 1 (Boot -> MainMenu -> HeroBrowser + HeroDetailModal)
--- and Milestone 2 (RouteMap -> WalkTransition -> BattlePrep 7x7 + TeamSkillModal 2+2).
+-- Milestone 2 (RouteMap -> WalkTransition -> BattlePrep 7x7 + TeamSkillModal 2+2), and the Battle replay.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Fusion = require(ReplicatedStorage.Packages.Fusion)
 local Types = require(ReplicatedStorage.Shared.Types)
+local StageData = require(ReplicatedStorage.Shared.Data.StageData)
 local Theme = require(ReplicatedStorage.Shared.Config.Theme)
 local Localization = require(ReplicatedStorage.Shared.Config.Localization)
 
@@ -32,6 +33,7 @@ local HeroBrowserScreen = require(Client.UI.Screens.HeroBrowserScreen)
 local RouteMapScreen = require(Client.UI.Screens.RouteMapScreen)
 local WalkTransitionScreen = require(Client.UI.Screens.WalkTransitionScreen)
 local BattlePrepScreen = require(Client.UI.Screens.BattlePrepScreen)
+local BattleScreen = require(Client.UI.Screens.BattleScreen)
 
 -- 1. Lock 2D Landscape viewport & build 5 ScreenGui layers (DisplayOrder 10..50)
 local layers = EnvironmentSetup.init()
@@ -122,6 +124,10 @@ local function goToBattlePrep(stageNumber: number)
 	screenManager:GoTo("BattlePrep", { StageNumber = stageNumber }, true)
 end
 
+local function goToBattle(stageNumber: number, replayLog: Types.CombatReplayLog)
+	screenManager:GoTo("Battle", { StageNumber = stageNumber, ReplayLog = replayLog }, true)
+end
+
 local function goToWalkTransition(stageNumber: number)
 	screenManager:GoTo("WalkTransition", { StageNumber = stageNumber }, true)
 end
@@ -132,7 +138,10 @@ local function enterActiveRun()
 		goToMainMenu(true)
 		return
 	end
-	if run.phase == "battle_prep" then
+	local savedLog = if run.pendingBattle then run.pendingBattle.replayLog else nil
+	if run.phase == "battle_resolved" and savedLog then
+		goToBattle(run.stageNumber, savedLog) -- left mid-fight: same placement, same fight
+	elseif run.phase == "battle_prep" then
 		goToBattlePrep(run.stageNumber)
 	else
 		goToRouteMap(true)
@@ -294,6 +303,14 @@ screenManager:RegisterScreen("BattlePrep", function(screenScope, params: { Stage
 		OnOpenTeamSkill = openTeamSkill,
 		OnOpenSettings = openSettings,
 		OnStartBattle = function(placements: { Types.CombatPlacement })
+			if not StageData.getStage(stageNum).isBossStage then
+				local replayLog = appState:SubmitBattlePlacement(placements)
+				if replayLog then
+					goToBattle(stageNum, replayLog)
+				end
+				return
+			end
+			-- Bosses are not designed yet, so their stages keep the mock result dialog
 			screenManager:OpenModal("RunNode", {
 				AppState = appState,
 				Kind = "battle_outcome",
@@ -303,6 +320,24 @@ screenManager:RegisterScreen("BattlePrep", function(screenScope, params: { Stage
 					goToRouteMap(true)
 				end,
 			})
+		end,
+	})
+end)
+
+screenManager:RegisterScreen("Battle", function(screenScope, params: { StageNumber: number, ReplayLog: Types.CombatReplayLog })
+	return BattleScreen(screenScope, {
+		AppState = appState,
+		StageScaler = stageScaler,
+		StageNumber = params.StageNumber,
+		ReplayLog = params.ReplayLog,
+		OnBackToMap = function()
+			goToRouteMap(true)
+		end,
+		OnRetry = function()
+			goToBattlePrep(params.StageNumber)
+		end,
+		OnExitToMenu = function()
+			goToMainMenu(true)
 		end,
 	})
 end)

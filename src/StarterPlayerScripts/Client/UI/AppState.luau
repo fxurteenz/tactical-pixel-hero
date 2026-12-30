@@ -23,6 +23,7 @@ type ActiveRunSnapshot = Types.ActiveRunSnapshot
 type MapGraph = Types.MapGraph
 type MapNodeDef = Types.MapNodeDef
 type CombatPlacement = Types.CombatPlacement
+type CombatReplayLog = Types.CombatReplayLog
 type Language = Types.Language
 type TopUpPackId = Types.TopUpPackId
 
@@ -61,6 +62,9 @@ export type AppStateInstance = {
 	UnequipSkill: (self: AppStateInstance, heroInstanceId: string, skillId: string, isExpander: boolean) -> (boolean, { string }?),
 	RestAtCamp: (self: AppStateInstance) -> boolean,
 	ResolveMockNonCombatNode: (self: AppStateInstance, grantType: "skill" | "gold") -> boolean,
+	SubmitBattlePlacement: (self: AppStateInstance, placements: { CombatPlacement }) -> (CombatReplayLog?, string?),
+	CompleteBattle: (self: AppStateInstance) -> (boolean, string?),
+	RetryAfterDefeat: (self: AppStateInstance, currency: "permanent_gold" | "robux") -> (boolean, string?),
 	MockCompleteBattle: (self: AppStateInstance, won: boolean, placements: { CombatPlacement }) -> (boolean, string?),
 
 	-- Studio Dev Helpers
@@ -293,6 +297,39 @@ function AppState:ResolveMockNonCombatNode(grantType: "skill" | "gold"): boolean
 		return true
 	end
 	return false
+end
+
+function AppState:SubmitBattlePlacement(placements: { CombatPlacement }): (CombatReplayLog?, string?)
+	local res = GameClientService.SubmitBattlePlacement(placements)
+	if res.ok and res.data then
+		self:_applyProfile(res.data.profile)
+		AudioService.playSfx("confirm")
+		return res.data.replayLog, nil
+	end
+	AudioService.playSfx("error")
+	return nil, res.errorCode
+end
+
+function AppState:CompleteBattle(): (boolean, string?)
+	local res = GameClientService.CompleteBattle()
+	if res.ok and res.data then
+		self:_applyProfile(res.data.profile)
+		AudioService.playSfx("unlock")
+		return true, nil
+	end
+	AudioService.playSfx("error")
+	return false, res.errorCode
+end
+
+function AppState:RetryAfterDefeat(currency: "permanent_gold" | "robux"): (boolean, string?)
+	local res = GameClientService.RetryAfterDefeat(currency)
+	if res.ok and res.data then
+		self:_applyProfile(res.data.profile)
+		AudioService.playSfx("confirm")
+		return true, nil
+	end
+	AudioService.playSfx("error")
+	return false, res.errorCode
 end
 
 function AppState:MockCompleteBattle(won: boolean, placements: { CombatPlacement }): (boolean, string?)

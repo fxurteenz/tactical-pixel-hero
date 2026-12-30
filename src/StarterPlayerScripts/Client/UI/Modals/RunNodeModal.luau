@@ -2,7 +2,7 @@
 -- Milestone 2 Node Interaction Modal:
 --   - "camp": Real +35% HP team rest & advance
 --   - "shop" / "event": M2 Mock reward & advance (replaced by full Shop/Event screens in M3)
---   - "battle_outcome": M2 Mock Win/Defeat dialog (replaced by 60s Server Combat Replay in M3).
+--   - "battle_outcome": Mock Win/Defeat dialog, boss stages only until the bosses are designed.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
