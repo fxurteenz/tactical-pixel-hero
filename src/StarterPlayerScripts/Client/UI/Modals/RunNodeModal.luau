@@ -1,7 +1,7 @@
 --!strict
 -- Milestone 2 Node Interaction Modal:
 --   - "camp": Real +35% HP team rest & advance
---   - "shop" / "event": M2 Mock reward & advance (replaced by full Shop/Event screens in M3)
+--   - "event": small gift, only when there is no new hero to meet (see RecruitEventModal)
 --   - "battle_outcome": Mock Win/Defeat dialog, boss stages only until the bosses are designed.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,7 +26,7 @@ type CombatPlacement = Types.CombatPlacement
 
 export type RunNodeModalParams = {
 	AppState: AppStateInstance,
-	Kind: "camp" | "shop" | "event" | "battle_outcome",
+	Kind: "camp" | "event" | "battle_outcome",
 	StageNumber: number?,
 	Placements: { CombatPlacement }?,
 	OnCompletedToMap: () -> (),
@@ -41,7 +41,6 @@ local function RunNodeModal(scope: Scope, params: RunNodeModalParams, closeSelf:
 
 	local titleKey = if kind == "camp"
 		then "node_camp_title"
-		elseif kind == "shop" then "node_shop_title"
 		elseif kind == "event" then "node_event_title"
 		else "node_battle_title"
 
@@ -55,19 +54,16 @@ local function RunNodeModal(scope: Scope, params: RunNodeModalParams, closeSelf:
 		end
 		local descKey = if kind == "camp"
 			then "node_camp_desc"
-			elseif kind == "shop" then "node_shop_desc"
 			else "node_event_desc"
 		return Localization.t(lang, descKey)
 	end)
 
 	local icon = if kind == "camp"
 		then "potion_team"
-		elseif kind == "shop" then "bag"
 		elseif kind == "event" then "scroll"
 		else "sword"
 	local ribbonColor: Ribbon.RibbonColor = if kind == "camp"
 		then "green"
-		elseif kind == "shop" then "purple"
 		elseif kind == "event" then "blue"
 		else "red"
 
@@ -92,22 +88,6 @@ local function RunNodeModal(scope: Scope, params: RunNodeModalParams, closeSelf:
 				LayoutOrder = 1,
 				OnClick = function()
 					state:RestAtCamp()
-					closeSelf()
-					params.OnCompletedToMap()
-				end,
-			})
-		)
-	elseif kind == "shop" then
-		table.insert(
-			actionButtons,
-			PixelButton(scope, {
-				Name = "ShopMockBtn",
-				Text = state:Text(scope, "node_shop_claim"),
-				Variant = "gold",
-				Size = UDim2.new(1, 0, 0, 46),
-				LayoutOrder = 1,
-				OnClick = function()
-					state:ResolveMockNonCombatNode("skill")
 					closeSelf()
 					params.OnCompletedToMap()
 				end,

@@ -26,6 +26,8 @@ local ConfirmModal = require(Client.UI.Modals.ConfirmModal)
 local HeroDetailModal = require(Client.UI.Modals.HeroDetailModal)
 local TeamSkillModal = require(Client.UI.Modals.TeamSkillModal)
 local RunNodeModal = require(Client.UI.Modals.RunNodeModal)
+local ShopModal = require(Client.UI.Modals.ShopModal)
+local RecruitEventModal = require(Client.UI.Modals.RecruitEventModal)
 
 local BootScreen = require(Client.UI.Screens.BootScreen)
 local MainMenuScreen = require(Client.UI.Screens.MainMenuScreen)
@@ -92,6 +94,14 @@ screenManager:RegisterModal("RunNode", function(modalScope, params: RunNodeModal
 	return RunNodeModal(modalScope, params, closeSelf)
 end)
 
+screenManager:RegisterModal("Shop", function(modalScope, params: ShopModal.ShopModalParams, closeSelf)
+	return ShopModal(modalScope, params, closeSelf)
+end)
+
+screenManager:RegisterModal("RecruitEvent", function(modalScope, params: RecruitEventModal.RecruitEventModalParams, closeSelf)
+	return RecruitEventModal(modalScope, params, closeSelf)
+end)
+
 -- Shared navigation helpers
 local function openSettings()
 	screenManager:OpenModal("Settings")
@@ -116,8 +126,22 @@ local function goToHeroBrowser(mode: Types.HeroBrowserMode)
 	screenManager:GoTo("HeroBrowser", { Mode = mode }, true)
 end
 
-local function goToRouteMap(useFade: boolean?)
+-- The shop lies over the map: after a won fight, at a shop node, and when an open shop is resumed
+local goToRouteMap: (useFade: boolean?) -> ()
+function goToRouteMap(useFade: boolean?)
 	screenManager:GoTo("RouteMap", nil, if useFade ~= nil then useFade else true)
+	local run = Fusion.peek(appState.ActiveRun)
+	if run and run.phase == "shop" and screenManager:GetCurrentScreen() == "RouteMap" then
+		screenManager:OpenModal("Shop", {
+			AppState = appState,
+			OnOpenTeamSkill = function()
+				openTeamSkill(nil)
+			end,
+			OnLeft = function()
+				goToRouteMap(false)
+			end,
+		})
+	end
 end
 
 local function goToBattlePrep(stageNumber: number)
@@ -263,7 +287,16 @@ screenManager:RegisterScreen("RouteMap", function(screenScope, _params)
 			end
 			if selectedNode.kind == "fight" or selectedNode.kind == "boss" then
 				goToWalkTransition(selectedNode.stage)
-			elseif selectedNode.kind == "camp" or selectedNode.kind == "shop" or selectedNode.kind == "event" then
+			elseif selectedNode.kind == "shop" then
+				goToRouteMap(false)
+			elseif selectedNode.kind == "event" and Fusion.peek(appState.ActiveRun).recruitOffer then
+				screenManager:OpenModal("RecruitEvent", {
+					AppState = appState,
+					OnCompletedToMap = function()
+						goToRouteMap(false)
+					end,
+				})
+			elseif selectedNode.kind == "camp" or selectedNode.kind == "event" then
 				screenManager:OpenModal("RunNode", {
 					AppState = appState,
 					Kind = selectedNode.kind,

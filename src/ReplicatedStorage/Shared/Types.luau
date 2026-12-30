@@ -133,6 +133,12 @@ export type ShopOffer = {
 	purchased: boolean,
 }
 
+export type RecruitOffer = {
+	nodeId: string,
+	eventId: string, -- RecruitEventData
+	heroId: string,
+}
+
 export type CombatPlacement = {
 	instanceId: string,
 	col: number,
@@ -205,6 +211,9 @@ export type ActiveRunSnapshot = {
 	team: { RunHeroInstance },
 	skillBag: { string },
 	shopOffers: { ShopOffer }?,
+	shopHeroRoll: { string }?, -- hero ids of a paid roll that is still waiting for the player's pick
+	recruitOffer: RecruitOffer?, -- hero waiting at the current event node; nil = nobody new to meet
+	metEventIds: { string }?,
 	pendingBattle: PendingBattleState?,
 }
 
@@ -297,7 +306,7 @@ export type ApiResult<T> = {
 
 export type ScreenName = "Boot" | "MainMenu" | "HeroBrowser" | "RouteMap" | "WalkTransition" | "BattlePrep" | "Battle"
 export type HeroBrowserMode = "roster" | "starter_select"
-export type ModalName = "Settings" | "CurrencyShop" | "Confirm" | "HeroDetail" | "TeamSkill" | "RunNode"
+export type ModalName = "Settings" | "CurrencyShop" | "Confirm" | "HeroDetail" | "TeamSkill" | "RunNode" | "Shop" | "RecruitEvent"
 
 export type ConfirmModalProps = {
 	title: string,

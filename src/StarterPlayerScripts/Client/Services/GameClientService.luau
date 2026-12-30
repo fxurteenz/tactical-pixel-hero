@@ -20,6 +20,7 @@ local StageData = require(ReplicatedStorage.Shared.Data.StageData)
 local EnemyData = require(ReplicatedStorage.Shared.Data.EnemyData)
 local CombatSimulator = require(ReplicatedStorage.Shared.Combat.CombatSimulator)
 local MapGenerator = require(ReplicatedStorage.Shared.Data.MapGenerator)
+local RecruitEventData = require(ReplicatedStorage.Shared.Data.RecruitEventData)
 
 type PlayerProfile = Types.PlayerProfile
 type ActiveRunSnapshot = Types.ActiveRunSnapshot
@@ -32,6 +33,8 @@ type MapNodeDef = Types.MapNodeDef
 type StageDef = Types.StageDef
 type CombatReplayLog = Types.CombatReplayLog
 type ApiResult<T> = Types.ApiResult<T>
+type ShopOffer = Types.ShopOffer
+type HeroDef = Types.HeroDef
 
 local function deepCopy<T>(value: T): T
 	if type(value) ~= "table" then
@@ -266,10 +269,8 @@ function GameClientService.AbandonRun(): ApiResult<{ permanentGoldEarned: number
 	end
 
 	local earned = GameClientService.ComputeAbandonReward(run)
-	local clearedStage = #run.clearedNodeIds
-	if clearedStage > _mockProfile.bestStage then
-		_mockProfile.bestStage = clearedStage
-	end
+	local furthest = MapGenerator.getFurthestStage(MapGenerator.generateMap1(run.seed), run)
+	_mockProfile.bestStage = math.max(_mockProfile.bestStage, furthest)
 
 	_mockProfile.permanentGold += earned
 	_mockProfile.activeRun = nil
@@ -351,6 +352,139 @@ local function markCurrentNodeCleared(run: ActiveRunSnapshot)
 	run.pendingBattle = nil
 end
 
+-- Same run and node = same numbers, so leaving and coming back never rerolls anything
+local function getNodeRng(run: ActiveRunSnapshot, node: MapNodeDef, salt: number): Random
+	return Random.new(run.seed * 7 + node.stage * 100 + (node.lane + 1) * 10 + salt)
+end
+
+-- Heroes that exist in the game and are not in the team yet
+local function getMissingHeroes(run: ActiveRunSnapshot): { HeroDef }
+	local inTeam: { [string]: boolean } = {}
+	for _, inst in ipairs(run.team) do
+		inTeam[inst.heroId] = true
+	end
+	local missing: { HeroDef } = {}
+	for _, def in ipairs(HeroData.All) do
+		if def.isImplemented and not inTeam[def.id] then
+			table.insert(missing, def)
+		end
+	end
+	return missing
+end
+
+function GameClientService.GetMissingHeroIds(run: ActiveRunSnapshot): { string }
+	local ids: { string } = {}
+	for _, def in ipairs(getMissingHeroes(run)) do
+		table.insert(ids, def.id)
+	end
+	return ids
+end
+
+local function shuffle<T>(list: { T }, rng: Random)
+	for i = #list, 2, -1 do
+		local j = rng:NextInteger(1, i)
+		list[i], list[j] = list[j], list[i]
+	end
+end
+
+-- A recruit joins with full HP at the level of the weakest teammate
+local function addHeroToTeam(run: ActiveRunSnapshot, heroId: string): boolean
+	local def = HeroData.ById[heroId]
+	if not def or #run.team >= EconomyConfig.MaxTeamSize then
+		return false
+	end
+	local level = EconomyConfig.MaxHeroLevel
+	for _, inst in ipairs(run.team) do
+		level = math.min(level, inst.level)
+	end
+	local inst: RunHeroInstance = {
+		instanceId = HttpService:GenerateGUID(false),
+		heroId = def.id,
+		level = level,
+		exp = 0,
+		currentHp = def.baseStats.maxHp,
+		normalSkills = {},
+		expanderSkills = {},
+	}
+	inst.currentHp = GameClientService.GetHeroMaxHp(inst)
+	table.insert(run.team, inst)
+	return true
+end
+
+local function rollSkillId(rng: Random): string
+	local total = 0
+	for _, skill in ipairs(SkillData.All) do
+		total += EconomyConfig.ShopRarityWeights[skill.rarity]
+	end
+	local roll = rng:NextNumber() * total
+	for _, skill in ipairs(SkillData.All) do
+		roll -= EconomyConfig.ShopRarityWeights[skill.rarity]
+		if roll <= 0 then
+			return skill.id
+		end
+	end
+	return SkillData.All[#SkillData.All].id
+end
+
+-- Fills the shelves for this node. Skills the player locked last time stay in front.
+local function openShop(run: ActiveRunSnapshot, node: MapNodeDef)
+	local rng = getNodeRng(run, node, 1)
+	local offers: { ShopOffer } = {}
+	for _, old in ipairs(run.shopOffers or {}) do
+		if old.itemType == "skill" and old.locked and not old.purchased then
+			table.insert(offers, old)
+		end
+	end
+	local function add(itemType: any, refId: string?, price: number)
+		table.insert(offers, {
+			offerId = node.id .. "_" .. #offers + 1,
+			itemType = itemType,
+			refId = refId,
+			price = price,
+			locked = false,
+			purchased = false,
+		})
+	end
+	for _ = #offers + 1, EconomyConfig.ShopSkillCount do
+		local skillId = rollSkillId(rng)
+		add("skill", skillId, SkillData.ById[skillId].shopPrice)
+	end
+	add("team_heal", nil, EconomyConfig.ShopTeamHealCost)
+	add("full_heal", nil, EconomyConfig.ShopFullHealCost)
+	add("supply", nil, EconomyConfig.ShopSupplyCost)
+	add("hero_roll", nil, EconomyConfig.ShopHeroRollCost)
+	run.shopOffers = offers
+	run.shopHeroRoll = nil
+	run.phase = "shop"
+end
+
+local function prepareRecruit(run: ActiveRunSnapshot, node: MapNodeDef)
+	run.recruitOffer = nil
+	local missing = getMissingHeroes(run)
+	if #missing == 0 or #run.team >= EconomyConfig.MaxTeamSize then
+		return
+	end
+	-- One order per stage, whoever is in the team: the lanes take from opposite ends, so they show different heroes
+	local order: { HeroDef } = {}
+	for _, def in ipairs(HeroData.All) do
+		if def.isImplemented then
+			table.insert(order, def)
+		end
+	end
+	shuffle(order, Random.new(run.seed * 7 + node.stage * 100))
+	local hero = missing[1]
+	for i = 1, #order do
+		local def = order[if node.lane < 0 then i else #order + 1 - i]
+		if table.find(missing, def) then
+			hero = def
+			break
+		end
+	end
+	local met = run.metEventIds or {}
+	local event = RecruitEventData.pick(hero.classId, getNodeRng(run, node, 2), met)
+	run.recruitOffer = { nodeId = node.id, eventId = event.id, heroId = hero.id }
+end
+
 function GameClientService.SelectMapNode(nodeId: string): ApiResult<{ node: MapNodeDef, profile: PlayerProfile }>
 	local run = _mockProfile.activeRun
 	if not run then
@@ -381,9 +515,12 @@ function GameClientService.SelectMapNode(nodeId: string): ApiResult<{ node: MapN
 	if node.kind == "fight" or node.kind == "boss" then
 		run.phase = "battle_prep"
 	elseif node.kind == "shop" then
-		run.phase = "shop"
+		if run.phase ~= "shop" or not run.shopOffers then
+			openShop(run, node)
+		end
 	elseif node.kind == "event" then
 		run.phase = "event"
+		prepareRecruit(run, node)
 	elseif node.kind == "camp" then
 		run.phase = "camp"
 	end
@@ -582,6 +719,175 @@ function GameClientService.ResolveMockNonCombatNode(grantType: "skill" | "gold")
 	}
 end
 
+-- =========================================================================
+-- Run Shop (after every won fight, and at shop nodes) and Recruit Events
+-- =========================================================================
+
+local function findOffer(run: ActiveRunSnapshot, offerId: string): ShopOffer?
+	for _, offer in ipairs(run.shopOffers or {}) do
+		if offer.offerId == offerId then
+			return offer
+		end
+	end
+	return nil
+end
+
+-- `targetInstanceId` is needed for "full_heal" only. A paid "hero_roll" waits in run.shopHeroRoll for PickRolledHero.
+function GameClientService.BuyShopOffer(offerId: string, targetInstanceId: string?): ApiResult<{ profile: PlayerProfile }>
+	local run = _mockProfile.activeRun
+	if not run then
+		return { ok = false, errorCode = "NO_ACTIVE_RUN" }
+	end
+	if run.phase ~= "shop" then
+		return { ok = false, errorCode = "NOT_IN_SHOP" }
+	end
+	if run.shopHeroRoll then
+		return { ok = false, errorCode = "HERO_PICK_PENDING" }
+	end
+	local offer = findOffer(run, offerId)
+	if not offer then
+		return { ok = false, errorCode = "OFFER_NOT_FOUND" }
+	end
+	if offer.purchased then
+		return { ok = false, errorCode = "ALREADY_PURCHASED" }
+	end
+	if run.runGold < offer.price then
+		return { ok = false, errorCode = "INSUFFICIENT_GOLD" }
+	end
+
+	if offer.itemType == "skill" and offer.refId then
+		table.insert(run.skillBag, offer.refId)
+		offer.locked = false
+	elseif offer.itemType == "team_heal" then
+		local healed = false
+		for _, inst in ipairs(run.team) do
+			local maxHp = GameClientService.GetHeroMaxHp(inst)
+			healed = healed or inst.currentHp < maxHp
+			inst.currentHp = math.min(maxHp, inst.currentHp + math.round(maxHp * EconomyConfig.ShopTeamHealRatio))
+		end
+		if not healed then
+			return { ok = false, errorCode = "HP_FULL" }
+		end
+	elseif offer.itemType == "full_heal" then
+		local inst = if targetInstanceId then findHeroInstance(run, targetInstanceId) else nil
+		if not inst then
+			return { ok = false, errorCode = "HERO_NOT_FOUND" }
+		end
+		local maxHp = GameClientService.GetHeroMaxHp(inst)
+		if inst.currentHp >= maxHp then
+			return { ok = false, errorCode = "HP_FULL" }
+		end
+		inst.currentHp = maxHp
+	elseif offer.itemType == "supply" then
+		run.supplyCap += 1
+	elseif offer.itemType == "hero_roll" then
+		local missing = getMissingHeroes(run)
+		if #missing == 0 or #run.team >= EconomyConfig.MaxTeamSize then
+			return { ok = false, errorCode = "NO_NEW_HERO" }
+		end
+		local node = MapGenerator.generateMap1(run.seed).nodesById[run.currentNodeId]
+		shuffle(missing, getNodeRng(run, node, 3))
+		local choices: { string } = {}
+		for i = 1, math.min(#missing, EconomyConfig.ShopHeroRollChoices) do
+			table.insert(choices, missing[i].id)
+		end
+		run.shopHeroRoll = choices
+	end
+
+	run.runGold -= offer.price
+	offer.purchased = true
+	return {
+		ok = true,
+		data = { profile = deepCopy(_mockProfile) },
+	}
+end
+
+function GameClientService.PickRolledHero(heroId: string): ApiResult<{ profile: PlayerProfile }>
+	local run = _mockProfile.activeRun
+	if not run or not run.shopHeroRoll or not table.find(run.shopHeroRoll, heroId) then
+		return { ok = false, errorCode = "HERO_NOT_OFFERED" }
+	end
+	if not addHeroToTeam(run, heroId) then
+		return { ok = false, errorCode = "TEAM_FULL" }
+	end
+	run.shopHeroRoll = nil
+	return {
+		ok = true,
+		data = { profile = deepCopy(_mockProfile) },
+	}
+end
+
+-- A locked skill is still on the shelf at the next shop
+function GameClientService.ToggleShopLock(offerId: string): ApiResult<{ profile: PlayerProfile }>
+	local run = _mockProfile.activeRun
+	local offer = if run then findOffer(run, offerId) else nil
+	if not offer or offer.itemType ~= "skill" or offer.purchased then
+		return { ok = false, errorCode = "OFFER_NOT_FOUND" }
+	end
+	offer.locked = not offer.locked
+	return {
+		ok = true,
+		data = { profile = deepCopy(_mockProfile) },
+	}
+end
+
+function GameClientService.LeaveShop(): ApiResult<{ profile: PlayerProfile }>
+	local run = _mockProfile.activeRun
+	if not run or run.phase ~= "shop" then
+		return { ok = false, errorCode = "NOT_IN_SHOP" }
+	end
+	if run.shopHeroRoll then
+		return { ok = false, errorCode = "HERO_PICK_PENDING" }
+	end
+	markCurrentNodeCleared(run) -- already cleared when the shop follows a fight
+	return {
+		ok = true,
+		data = { profile = deepCopy(_mockProfile) },
+	}
+end
+
+-- Pays the event's price and takes the hero in, or walks past. Either way the node is done.
+function GameClientService.ResolveRecruitEvent(accept: boolean): ApiResult<{ profile: PlayerProfile }>
+	local run = _mockProfile.activeRun
+	local offer = if run then run.recruitOffer else nil
+	if not run or run.phase ~= "event" or not offer or offer.nodeId ~= run.currentNodeId then
+		return { ok = false, errorCode = "NO_EVENT" }
+	end
+	local event = RecruitEventData.ById[offer.eventId]
+	if accept then
+		if run.runGold < event.goldCost then
+			return { ok = false, errorCode = "INSUFFICIENT_GOLD" }
+		end
+		if #run.team >= EconomyConfig.MaxTeamSize then
+			return { ok = false, errorCode = "TEAM_FULL" }
+		end
+		run.runGold -= event.goldCost
+		for _, inst in ipairs(run.team) do
+			local cost = math.round(GameClientService.GetHeroMaxHp(inst) * event.hpCostRatio)
+			inst.currentHp = math.max(1, inst.currentHp - cost)
+		end
+		addHeroToTeam(run, offer.heroId)
+	end
+	local met = run.metEventIds or {}
+	table.insert(met, event.id)
+	run.metEventIds = met
+	run.recruitOffer = nil
+	markCurrentNodeCleared(run)
+	return {
+		ok = true,
+		data = { profile = deepCopy(_mockProfile) },
+	}
+end
+
+-- Clears a won fight's node and opens the shop that follows it
+local function finishWonFight(run: ActiveRunSnapshot)
+	markCurrentNodeCleared(run)
+	local node = MapGenerator.generateMap1(run.seed).nodesById[run.currentNodeId]
+	if node then
+		openShop(run, node)
+	end
+end
+
 -- Placement rules from ARCHITECTURE_CONTRACT 5.2; returns an error code, or nil when the placement is allowed
 local function validatePlacements(run: ActiveRunSnapshot, placements: { CombatPlacement }): string?
 	if #placements == 0 then
@@ -711,7 +1017,7 @@ function GameClientService.SubmitBattlePlacement(
 	}
 end
 
--- Applies a won fight and returns to the map. After a loss the player retries (RetryAfterDefeat) or ends the run.
+-- Applies a won fight and opens the shop. After a loss the player retries (RetryAfterDefeat) or ends the run.
 function GameClientService.CompleteBattle(): ApiResult<{ profile: PlayerProfile }>
 	local run = _mockProfile.activeRun
 	if not run then
@@ -742,7 +1048,7 @@ function GameClientService.CompleteBattle(): ApiResult<{ profile: PlayerProfile 
 		end
 	end
 
-	markCurrentNodeCleared(run)
+	finishWonFight(run)
 	return {
 		ok = true,
 		data = { profile = deepCopy(_mockProfile) },
@@ -814,7 +1120,7 @@ function GameClientService.MockCompleteBattle(
 		end
 	end
 
-	markCurrentNodeCleared(run)
+	finishWonFight(run)
 	return {
 		ok = true,
 		data = { profile = deepCopy(_mockProfile) },
@@ -873,20 +1179,9 @@ function GameClientService.DevAddHeroToTeam(): ApiResult<{ profile: PlayerProfil
 	if #run.team >= EconomyConfig.MaxTeamSize then
 		return { ok = false, errorCode = "TEAM_FULL" }
 	end
-	local pool = { "human_mage", "human_gunner", "human_assassin", "human_tank", "human_sword" }
-	local nextHeroId = pool[(#run.team % #pool) + 1]
-	local def = HeroData.ById[nextHeroId]
-	if def then
-		table.insert(run.team, {
-			instanceId = HttpService:GenerateGUID(false),
-			heroId = def.id,
-			level = 1,
-			exp = 0,
-			currentHp = def.baseStats.maxHp,
-			normalSkills = {},
-			expanderSkills = {},
-		})
-	end
+	local missing = getMissingHeroes(run)
+	local nextHeroId = if missing[1] then missing[1].id else HeroData.All[(#run.team % 5) + 1].id
+	addHeroToTeam(run, nextHeroId)
 	return { ok = true, data = { profile = deepCopy(_mockProfile) } }
 end
 
