@@ -212,11 +212,11 @@ local Sprites: { [string]: SpriteSheetSpec } = {
 	hero_race5_tank = makeHeroSprite("hero_race5_tank", "#36446e", "R5T"),
 
 	-- Map 1 Monsters (96x72) & Bosses (48x48 placeholders)
-	mob_m01_monkey = makeMonsterSprite("monkey", "#8c705c", "MNK", Vector2.new(44, 30), 0.5, false),
-	mob_m01_tani = makeMonsterSprite("tani", "#4c9850", "TNI", Vector2.new(51, 41), 0.43, true),
-	mob_m01_pigeon = makeMonsterSprite("pigeon", "#94a4c0", "PGN", Vector2.new(43, 38), 0.43, false),
-	mob_m01_mosquito = makeMonsterSprite("mosquito", "#a83048", "MSQ", Vector2.new(39, 37), 0.5, false),
-	mob_m01_krahang = makeMonsterSprite("krahang", "#cc8c60", "KRH", Vector2.new(58, 41), 0.43, true),
+	mob_m01_monkey = makeMonsterSprite("monkey", "#8c705c", "MNK", Vector2.new(44, 30), 0.5, false, "rbxassetid://100219245917448"),
+	mob_m01_tani = makeMonsterSprite("tani", "#4c9850", "TNI", Vector2.new(51, 41), 0.43, true, "rbxassetid://127103353380002"),
+	mob_m01_pigeon = makeMonsterSprite("pigeon", "#94a4c0", "PGN", Vector2.new(43, 38), 0.43, false, "rbxassetid://74261063952288"),
+	mob_m01_mosquito = makeMonsterSprite("mosquito", "#a83048", "MSQ", Vector2.new(39, 37), 0.5, false, "rbxassetid://80825181550287"),
+	mob_m01_krahang = makeMonsterSprite("krahang", "#cc8c60", "KRH", Vector2.new(58, 41), 0.43, true, "rbxassetid://121940511066681"),
 	boss_m01_alpha_scorpion = makeEnemySprite("boss_m01_alpha_scorpion", "#b84438", "B08", Vector2.new(48, 48)),
 	boss_m01_buffalo = makeEnemySprite("boss_m01_buffalo", "#663858", "B15", Vector2.new(48, 48)),
 }
@@ -235,17 +235,17 @@ local Effects: { [string]: EffectSheetSpec } = {
 	fx_human_tank_ult_quake = makeEffect("fx_human_tank_ult_quake", Vector2.new(48, 88), 6, Vector2.new(24, 76), "rbxassetid://103932707984433"),
 
 	-- Map 1 monsters (assets/monsters/map01/fx_mob_m01_*.png); attach points are in docs/MONSTERS_MAP01.md
-	fx_mob_m01_monkey_bullet = makeEffect("fx_mob_m01_monkey_bullet", Vector2.new(16, 8), 1, Vector2.new(8, 4)),
-	fx_mob_m01_monkey_hit = makeEffect("fx_mob_m01_monkey_hit", Vector2.new(32, 32), 4, Vector2.new(16, 16)),
-	fx_mob_m01_tani_hit = makeEffect("fx_mob_m01_tani_hit", Vector2.new(48, 48), 5, Vector2.new(24, 26)),
-	fx_mob_m01_pigeon_hit = makeEffect("fx_mob_m01_pigeon_hit", Vector2.new(40, 40), 4, Vector2.new(20, 21)),
-	fx_mob_m01_mosquito_hit = makeEffect("fx_mob_m01_mosquito_hit", Vector2.new(40, 40), 4, Vector2.new(24, 22)),
-	fx_mob_m01_krahang_gust = makeEffect("fx_mob_m01_krahang_gust", Vector2.new(32, 32), 4, Vector2.new(16, 16)),
-	fx_mob_m01_krahang_hit = makeEffect("fx_mob_m01_krahang_hit", Vector2.new(40, 40), 4, Vector2.new(20, 20)),
-	fx_mob_m01_tani_ult_tree = makeEffect("fx_mob_m01_tani_ult_tree", Vector2.new(144, 176), 7, Vector2.new(72, 140)),
-	fx_mob_m01_tani_ult_leaf = makeEffect("fx_mob_m01_tani_ult_leaf", Vector2.new(48, 88), 6, Vector2.new(24, 76)),
-	fx_mob_m01_krahang_ult_tray = makeEffect("fx_mob_m01_krahang_ult_tray", Vector2.new(64, 64), 4, Vector2.new(32, 32)),
-	fx_mob_m01_krahang_ult_storm = makeEffect("fx_mob_m01_krahang_ult_storm", Vector2.new(144, 176), 7, Vector2.new(72, 140)),
+	fx_mob_m01_monkey_bullet = makeEffect("fx_mob_m01_monkey_bullet", Vector2.new(16, 8), 1, Vector2.new(8, 4), "rbxassetid://84274529591270"),
+	fx_mob_m01_monkey_hit = makeEffect("fx_mob_m01_monkey_hit", Vector2.new(32, 32), 4, Vector2.new(16, 16), "rbxassetid://119151739728016"),
+	fx_mob_m01_tani_hit = makeEffect("fx_mob_m01_tani_hit", Vector2.new(48, 48), 5, Vector2.new(24, 26), "rbxassetid://105672633277601"),
+	fx_mob_m01_pigeon_hit = makeEffect("fx_mob_m01_pigeon_hit", Vector2.new(40, 40), 4, Vector2.new(20, 21), "rbxassetid://136888477344814"),
+	fx_mob_m01_mosquito_hit = makeEffect("fx_mob_m01_mosquito_hit", Vector2.new(40, 40), 4, Vector2.new(24, 22), "rbxassetid://124124390312214"),
+	fx_mob_m01_krahang_gust = makeEffect("fx_mob_m01_krahang_gust", Vector2.new(32, 32), 4, Vector2.new(16, 16), "rbxassetid://92068348076611"),
+	fx_mob_m01_krahang_hit = makeEffect("fx_mob_m01_krahang_hit", Vector2.new(40, 40), 4, Vector2.new(20, 20), "rbxassetid://110975951746471"),
+	fx_mob_m01_tani_ult_tree = makeEffect("fx_mob_m01_tani_ult_tree", Vector2.new(144, 176), 7, Vector2.new(72, 140), "rbxassetid://98338565553022"),
+	fx_mob_m01_tani_ult_leaf = makeEffect("fx_mob_m01_tani_ult_leaf", Vector2.new(48, 88), 6, Vector2.new(24, 76), "rbxassetid://136897757734103"),
+	fx_mob_m01_krahang_ult_tray = makeEffect("fx_mob_m01_krahang_ult_tray", Vector2.new(64, 64), 4, Vector2.new(32, 32), "rbxassetid://106805811928588"),
+	fx_mob_m01_krahang_ult_storm = makeEffect("fx_mob_m01_krahang_ult_storm", Vector2.new(144, 176), 7, Vector2.new(72, 140), "rbxassetid://112146404810399"),
 }
 
 local AssetRegistry = {
