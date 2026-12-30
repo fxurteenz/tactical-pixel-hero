@@ -15,6 +15,7 @@ local STRINGS: { [Language]: { [string]: string } } = {
 		-- Boot Screen
 		boot_init_env = "กำลังเตรียมหน้าจอ 2D...",
 		boot_loading_profile = "กำลังโหลดข้อมูลผู้เล่น...",
+		boot_load_failed = "โหลดเซฟไม่สำเร็จ ออกแล้วเข้าเกมใหม่อีกครั้ง เซฟเดิมยังอยู่",
 		boot_preloading_assets = "กำลังโหลดทรัพยากรภาพ ({done}/{total})...",
 		boot_ready = "พร้อมออกเดินทาง!",
 
@@ -328,6 +329,7 @@ local STRINGS: { [Language]: { [string]: string } } = {
 		-- Boot Screen
 		boot_init_env = "Initializing 2D viewport...",
 		boot_loading_profile = "Loading player profile...",
+		boot_load_failed = "Could not load your save. Please rejoin; your save is still safe.",
 		boot_preloading_assets = "Preloading pixel assets ({done}/{total})...",
 		boot_ready = "Ready!",
 

@@ -59,6 +59,7 @@ tactical hero/
     │       └── Data/
     │           ├── HeroData.luau       # ข้อมูลฮีโร่ 25 ตัว (5 เผ่า × 5 คลาส)
     │           ├── SkillData.luau      # ข้อมูลสกิลติดตัว 36 ชิ้น (ติดแท็ก mvp = true 13 ชิ้น)
+    │           ├── RunMath.luau        # ค่าที่คำนวณจากรอบเล่น (เลือดสูงสุด เสบียง ช่องสกิล) ใช้ร่วม Server/Client
     │           ├── EnemyData.luau      # ข้อมูลมอนสเตอร์ 25 + บอส 8 + จอมมาร 1 (M2+)
     │           └── StageData.luau      # โครงสร้าง 4 แมพ 50 ด่าน (M2+)
     │
@@ -68,7 +69,7 @@ tactical hero/
     │       ├── Services/
     │       │   ├── EnvironmentSetup.luau   # ปิด CoreGui, ล็อกแนวนอน, ล็อกกล้อง
     │       │   ├── AudioService.luau       # จัดการ BGM / SFX ตาม Settings
-    │       │   └── GameClientService.luau  # ตัวกลางคุยกับ Server (มีโหมด Mock สำหรับ M1)
+    │       │   └── GameClientService.luau  # ตัวกลางคุยกับ Server ผ่าน Remotes.GameRequest
     │       ├── Engine2D/
     │       │   ├── StageScaler.luau        # คำนวณ scale = min(W/288, H/200) และพิกัดตาราง 18x18
     │       │   ├── SpritePlayer.luau       # เล่น Spritesheet 60 FPS + Flip + Wireframe Fallback
@@ -105,11 +106,11 @@ tactical hero/
     └── ServerScriptService/            # เริ่มเชื่อมต่อเต็มรูปแบบใน Milestone 2–4
         └── Server/
             ├── Main.server.luau
-            ├── Services/
-            │   ├── ProfileService.luau     # DataStore + ActiveRunSnapshot
-            │   ├── EconomyService.luau     # ซื้อฮีโร่ถาวร + ProcessReceipt (Robux)
-            │   ├── RunService.luau         # สร้าง/อัปเดต/จบ Run + Seeded Map & Shop RNG
-            │   └── CombatService.luau      # เรียก Shared/Combat/CombatSimulator แล้วคืน ReplayLog
+            └── Services/
+                ├── GameServer.luau         # ประตูเดียวของ Client: ตรวจชื่อเมธอด อาร์กิวเมนต์ และความถี่ แล้วส่งให้ GameRules
+                ├── GameRules.luau          # กฎเกมทั้งหมดบน Server (รอบเล่น ร้านค้า อีเวนต์ ไฟต์ ซื้อฮีโร่) ห้าม yield
+                ├── ProfileService.luau     # โหลด/เซฟ DataStore + Session Lock
+                └── ProfileSchema.luau      # ซ่อมเซฟเก่าหรือเซฟที่มีข้อมูลซึ่งถูกลบออกจากเกมแล้ว
 ```
 
 ### กติกาการตั้งชื่อไฟล์ Script ใน Roblox Studio
@@ -366,11 +367,24 @@ export type CombatReplayLog = {
 }
 ```
 
+**กติกาการเซฟ (`ProfileService`)**
+- DataStore `PlayerProfiles` คีย์ `player_<UserId>` เก็บ `{ profile, lock, releasedBy }` ส่วน Studio ใช้ `PlayerProfiles_Studio` แยกกัน ปุ่ม DEV จึงไม่แตะเซฟผู้เล่นจริง
+- เซฟเมื่อมีการเปลี่ยนแปลง ห่างกันอย่างน้อย 15 วินาที และเซฟทันทีเมื่อผู้เล่นออกหรือเซิร์ฟเวอร์ปิด เซิร์ฟเวอร์ล่มจึงเสียความคืบหน้าไม่เกินช่วงนั้น
+- หนึ่งโปรไฟล์เปิดได้ทีละเซิร์ฟเวอร์ (`lock` ต่ออายุทุกครั้งที่เซฟ หมดอายุใน 180 วินาที) เซิร์ฟเวอร์ที่เสียล็อกหยุดเซฟและเชิญผู้เล่นออก
+- โหลดไม่สำเร็จ = ไม่เข้าเมนูและไม่เซฟทับเด็ดขาด
+- เปลี่ยนรูปแบบที่เซฟ: เพิ่ม `SCHEMA_VERSION` ใน `GameRules` และเพิ่มขั้นแปลงใน `ProfileSchema` ใน PR เดียวกัน
+- Studio ที่ยังไม่เปิด **Game Settings > Security > Enable Studio Access to API Services** เล่นได้แต่ไม่เก็บเซฟ และขึ้นคำเตือนใน Output
+
 ---
 
 ## 5. สัญญาการสื่อสาร Client ↔ Server (`GameClientService` API Contract)
 
-Client **ห้าม** ยิง RemoteEvent/RemoteFunction กระจายตามไฟล์ UI — ทุกหน้าจอต้องเรียกผ่าน `GameClientService.luau` เท่านั้น เพื่อให้ Milestone 1 ทำงานบน Mock Backend ได้เหมือนจริง และสลับไปต่อ Server จริงใน Milestone 2–4 ได้โดย **ไม่ต้องแก้โค้ด UI เลย**
+Client **ห้าม** ยิง RemoteEvent/RemoteFunction กระจายตามไฟล์ UI — ทุกหน้าจอต้องเรียกผ่าน `GameClientService.luau` เท่านั้น กฎทั้งหมดรันบน Server ใน `GameRules.luau`
+
+- ทุกเมธอด yield ระหว่างรอ Server จึงเรียกได้จาก event หรือ `task.spawn` เท่านั้น ห้ามเรียกใน `Computed`
+- แตะซ้ำระหว่างที่คำขอเดิมยังไม่กลับ จะได้ `errorCode = "BUSY"` และไม่มีอะไรเปลี่ยน
+- `UpdateSettings` มีผลทันทีในเครื่อง แล้วส่งขึ้น Server ภายใน 0.5 วินาที
+- เพิ่มเมธอดใหม่: เพิ่มใน `GameRules`, รายชื่อ `METHODS` ของ `GameServer` และ `GameClientService`
 
 ### 5.1 เมธอดสำหรับ Milestone 1 (Pre-Game & Meta)
 | เมธอด | Input | Output (`Result<T>`) | กฎการตรวจสอบฝั่ง Server |
@@ -419,7 +433,7 @@ export type ApiResult<T> = {
 4. **Dev Debug Bar (`DevDebugBar.luau`)**:
    - ต้องครอบด้วย `if not RunService:IsStudio() then return nil end` เพื่อรับประกันว่าจะไม่แสดงในเกมจริง (Production) เด็ดขาด
 5. **Client ห้ามเชื่อตัวเองเรื่องเศรษฐกิจและการสู้**:
-   - Logic ตัดสินแพ้-ชนะ, การหักเงิน, การเปิดช่องสกิล และการสุ่มร้านค้า ต้องรันและตรวจสอบบน Server (ใน M1 ให้จำลองกฎตรวจเดียวกันเป๊ะใน Mock Service)
+   - Logic ตัดสินแพ้-ชนะ, การหักเงิน, การเปิดช่องสกิล และการสุ่มร้านค้า ต้องรันและตรวจสอบบน Server
 
 ---
 
