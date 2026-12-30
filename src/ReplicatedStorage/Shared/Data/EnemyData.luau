@@ -28,11 +28,11 @@ local ENEMIES: { EnemyDef } = {
 		isBoss = false,
 		gridSpan = 1,
 		maxHp = 220,
-		atk = 13,
+		atk = 12,
 		attackInterval = 1.5,
 		moveSpeed = 1.5,
 		range = 1,
-		ultStacks = 3,
+		ultStacks = 2,
 		ult = { damageMult = 1.8, splashMult = 0.9 },
 	},
 	{
