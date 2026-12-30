@@ -62,7 +62,7 @@ export type AppStateInstance = {
 	EquipSkill: (self: AppStateInstance, heroInstanceId: string, skillId: string) -> (boolean, string?),
 	UnequipSkill: (self: AppStateInstance, heroInstanceId: string, skillId: string, isExpander: boolean) -> (boolean, { string }?),
 	RestAtCamp: (self: AppStateInstance) -> boolean,
-	ResolveMockNonCombatNode: (self: AppStateInstance, grantType: "skill" | "gold") -> boolean,
+	ResolveMockNonCombatNode: (self: AppStateInstance, grantType: "gold") -> boolean,
 	BuyShopOffer: (self: AppStateInstance, offerId: string, targetInstanceId: string?) -> (boolean, string?),
 	PickRolledHero: (self: AppStateInstance, heroId: string) -> (boolean, string?),
 	ToggleShopLock: (self: AppStateInstance, offerId: string) -> (boolean, string?),
@@ -149,6 +149,13 @@ function AppState.new(rootScope: Scope): AppStateInstance
 	return self :: AppStateInstance
 end
 
+-- A tap that came while the same request was still on its way is not a mistake, so it stays silent
+local function playError(res: { errorCode: string? })
+	if res.errorCode ~= "BUSY" then
+		AudioService.playSfx("error")
+	end
+end
+
 function AppState:_applyProfile(profile: PlayerProfile)
 	self.Profile:set(profile)
 	AudioService.setVolumes(profile.settings.bgmVolume, profile.settings.sfxVolume)
@@ -184,7 +191,7 @@ function AppState:PurchaseHero(heroId: string): (boolean, string?)
 		AudioService.playSfx("unlock")
 		return true, nil
 	end
-	AudioService.playSfx("error")
+	playError(res)
 	return false, res.errorCode
 end
 
@@ -196,7 +203,7 @@ function AppState:StartNewRun(starterHeroId: string): (boolean, string?)
 		AudioService.playSfx("start_run")
 		return true, nil
 	end
-	AudioService.playSfx("error")
+	playError(res)
 	return false, res.errorCode
 end
 
@@ -207,7 +214,7 @@ function AppState:ResumeRun(): (boolean, string?)
 		AudioService.playSfx("start_run")
 		return true, nil
 	end
-	AudioService.playSfx("error")
+	playError(res)
 	return false, res.errorCode
 end
 
@@ -218,7 +225,7 @@ function AppState:AbandonRun(): (boolean, number?)
 		AudioService.playSfx("confirm")
 		return true, res.data.permanentGoldEarned
 	end
-	AudioService.playSfx("error")
+	playError(res)
 	return false, nil
 end
 
@@ -241,7 +248,7 @@ function AppState:PromptTopUp(packId: TopUpPackId): boolean
 		AudioService.playSfx("unlock")
 		return true
 	end
-	AudioService.playSfx("error")
+	playError(res)
 	return false
 end
 
@@ -252,7 +259,7 @@ function AppState:SelectMapNode(nodeId: string): (boolean, MapNodeDef?, string?)
 		AudioService.playSfx("confirm")
 		return true, res.data.node, nil
 	end
-	AudioService.playSfx("error")
+	playError(res)
 	return false, nil, res.errorCode
 end
 
@@ -263,7 +270,7 @@ function AppState:WalkToClearedNode(nodeId: string): boolean
 		AudioService.playSfx("click")
 		return true
 	end
-	AudioService.playSfx("error")
+	playError(res)
 	return false
 end
 
@@ -281,7 +288,7 @@ function AppState:EquipSkill(heroInstanceId: string, skillId: string): (boolean,
 		AudioService.playSfx("confirm")
 		return true, nil
 	end
-	AudioService.playSfx("error")
+	playError(res)
 	return false, res.errorCode
 end
 
@@ -292,7 +299,7 @@ function AppState:UnequipSkill(heroInstanceId: string, skillId: string, isExpand
 		AudioService.playSfx("click")
 		return true, res.data.returnedOverflow
 	end
-	AudioService.playSfx("error")
+	playError(res)
 	return false, nil
 end
 
@@ -306,7 +313,7 @@ function AppState:RestAtCamp(): boolean
 	return false
 end
 
-function AppState:ResolveMockNonCombatNode(grantType: "skill" | "gold"): boolean
+function AppState:ResolveMockNonCombatNode(grantType: "gold"): boolean
 	local res = GameClientService.ResolveMockNonCombatNode(grantType)
 	if res.ok and res.data then
 		self:_applyProfile(res.data.profile)
@@ -323,7 +330,7 @@ function AppState:_applyResult(res: Types.ApiResult<{ profile: PlayerProfile }>,
 		AudioService.playSfx(sfx)
 		return true, nil
 	end
-	AudioService.playSfx("error")
+	playError(res)
 	return false, res.errorCode
 end
 
@@ -354,7 +361,7 @@ function AppState:SubmitBattlePlacement(placements: { CombatPlacement }): (Comba
 		AudioService.playSfx("confirm")
 		return res.data.replayLog, nil
 	end
-	AudioService.playSfx("error")
+	playError(res)
 	return nil, res.errorCode
 end
 
@@ -365,7 +372,7 @@ function AppState:CompleteBattle(): (boolean, string?)
 		AudioService.playSfx("unlock")
 		return true, nil
 	end
-	AudioService.playSfx("error")
+	playError(res)
 	return false, res.errorCode
 end
 
@@ -376,7 +383,7 @@ function AppState:RetryAfterDefeat(currency: "permanent_gold" | "robux"): (boole
 		AudioService.playSfx("confirm")
 		return true, nil
 	end
-	AudioService.playSfx("error")
+	playError(res)
 	return false, res.errorCode
 end
 
@@ -387,7 +394,7 @@ function AppState:MockCompleteBattle(won: boolean, placements: { CombatPlacement
 		AudioService.playSfx(if won then "unlock" else "error")
 		return true, nil
 	end
-	AudioService.playSfx("error")
+	playError(res)
 	return false, res.errorCode
 end
 

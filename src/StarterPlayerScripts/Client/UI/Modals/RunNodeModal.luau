@@ -87,9 +87,10 @@ local function RunNodeModal(scope: Scope, params: RunNodeModalParams, closeSelf:
 				Size = UDim2.new(1, 0, 0, 46),
 				LayoutOrder = 1,
 				OnClick = function()
-					state:RestAtCamp()
-					closeSelf()
-					params.OnCompletedToMap()
+					if state:RestAtCamp() then
+						closeSelf()
+						params.OnCompletedToMap()
+					end
 				end,
 			})
 		)
@@ -103,9 +104,10 @@ local function RunNodeModal(scope: Scope, params: RunNodeModalParams, closeSelf:
 				Size = UDim2.new(1, 0, 0, 46),
 				LayoutOrder = 1,
 				OnClick = function()
-					state:ResolveMockNonCombatNode("gold")
-					closeSelf()
-					params.OnCompletedToMap()
+					if state:ResolveMockNonCombatNode("gold") then
+						closeSelf()
+						params.OnCompletedToMap()
+					end
 				end,
 			})
 		)

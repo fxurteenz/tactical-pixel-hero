@@ -1,7 +1,7 @@
 --!strict
 -- Real-time auto-battle on the 15x7 field, calculated in one go and returned as a replay log.
 -- Pure and deterministic: the same units and placement always give the same fight. No Roblox services,
--- so the server can run it as is; until the server exists, GameClientService runs it.
+-- so the server can run it as is; GameRules runs it.
 --
 -- Every unit walks towards its nearest opponent (up/down/left/right) and attacks once in range.
 -- Heroes: 3 s power burst from their first attack, normal attacks build stacks, full stacks turn the next attack

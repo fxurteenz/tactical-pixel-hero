@@ -61,7 +61,10 @@ local function BootScreen(scope: Scope, params: BootScreenParams): Frame
 
 		statusKey:set("boot_loading_profile")
 		progressVal:set(0.30)
-		state:LoadProfile()
+		if not state:LoadProfile() then
+			statusKey:set("boot_load_failed") -- no menu: playing on would look like an empty save
+			return
+		end
 		task.wait(0.18)
 		if cancelled then
 			return

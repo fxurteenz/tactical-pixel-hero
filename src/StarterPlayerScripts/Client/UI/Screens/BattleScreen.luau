@@ -143,10 +143,11 @@ local function BattleScreen(scope: Scope, params: BattleScreenParams): Frame
 
 	-- One result action per screen, even on a double tap during the fade
 	local hasActed = false
-	local function actOnce(action: () -> ())
+	-- `action` returns false when the server did not accept it, so the player can try again
+	local function actOnce(action: () -> boolean)
 		if not hasActed then
 			hasActed = true
-			action()
+			hasActed = action()
 		end
 	end
 
@@ -174,8 +175,11 @@ local function BattleScreen(scope: Scope, params: BattleScreenParams): Frame
 				Size = UDim2.fromOffset(220, 46),
 				OnClick = function()
 					actOnce(function()
-						state:CompleteBattle()
-						params.OnBackToMap()
+						local ok = state:CompleteBattle()
+						if ok then
+							params.OnBackToMap()
+						end
+						return ok
 					end)
 				end,
 			})
@@ -208,8 +212,11 @@ local function BattleScreen(scope: Scope, params: BattleScreenParams): Frame
 						return
 					end
 					actOnce(function()
-						state:RetryAfterDefeat("permanent_gold")
-						params.OnRetry()
+						local ok = state:RetryAfterDefeat("permanent_gold")
+						if ok then
+							params.OnRetry()
+						end
+						return ok
 					end)
 				end,
 			})
@@ -227,8 +234,11 @@ local function BattleScreen(scope: Scope, params: BattleScreenParams): Frame
 				LayoutOrder = 2,
 				OnClick = function()
 					actOnce(function()
-						state:AbandonRun()
-						params.OnExitToMenu()
+						local ok = state:AbandonRun()
+						if ok then
+							params.OnExitToMenu()
+						end
+						return ok
 					end)
 				end,
 			})
