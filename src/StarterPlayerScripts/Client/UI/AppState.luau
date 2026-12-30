@@ -57,6 +57,7 @@ export type AppStateInstance = {
 
 	-- Milestone 2 Run Loop Actions
 	SelectMapNode: (self: AppStateInstance, nodeId: string) -> (boolean, MapNodeDef?, string?),
+	WalkToClearedNode: (self: AppStateInstance, nodeId: string) -> boolean,
 	ReturnToMap: (self: AppStateInstance) -> (),
 	EquipSkill: (self: AppStateInstance, heroInstanceId: string, skillId: string) -> (boolean, string?),
 	UnequipSkill: (self: AppStateInstance, heroInstanceId: string, skillId: string, isExpander: boolean) -> (boolean, { string }?),
@@ -248,6 +249,17 @@ function AppState:SelectMapNode(nodeId: string): (boolean, MapNodeDef?, string?)
 	end
 	AudioService.playSfx("error")
 	return false, nil, res.errorCode
+end
+
+function AppState:WalkToClearedNode(nodeId: string): boolean
+	local res = GameClientService.WalkToClearedNode(nodeId)
+	if res.ok and res.data then
+		self:_applyProfile(res.data.profile)
+		AudioService.playSfx("click")
+		return true
+	end
+	AudioService.playSfx("error")
+	return false
 end
 
 function AppState:ReturnToMap()

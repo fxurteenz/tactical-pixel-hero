@@ -199,6 +199,7 @@ export type ActiveRunSnapshot = {
 	phase: RunPhase,
 	currentNodeId: string,
 	clearedNodeIds: { string },
+	standingNodeId: string?, -- cleared node the team stands on; nil = the last one cleared
 	runGold: number,
 	supplyCap: number,
 	team: { RunHeroInstance },

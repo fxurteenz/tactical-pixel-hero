@@ -143,6 +143,27 @@ function MapGenerator.generateMap1(seed: number): MapGraph
 	}
 end
 
+-- The cleared node the team stands on; its next nodes are the open ones. nil before stage 1 is cleared.
+function MapGenerator.getStandingNodeId(run: ActiveRunSnapshot): string?
+	local standing = run.standingNodeId
+	if standing and table.find(run.clearedNodeIds, standing) then
+		return standing
+	end
+	return run.clearedNodeIds[#run.clearedNodeIds]
+end
+
+-- Highest stage cleared. Not the number of cleared nodes: walking back can clear both lanes of a stage.
+function MapGenerator.getFurthestStage(graph: MapGraph, run: ActiveRunSnapshot): number
+	local furthest = 0
+	for _, id in ipairs(run.clearedNodeIds) do
+		local node = graph.nodesById[id]
+		if node then
+			furthest = math.max(furthest, node.stage)
+		end
+	end
+	return furthest
+end
+
 function MapGenerator.getNodeStatuses(graph: MapGraph, run: ActiveRunSnapshot): { [string]: MapNodeStatus }
 	local clearedSet: { [string]: boolean } = {}
 	for _, id in ipairs(run.clearedNodeIds) do
@@ -150,16 +171,16 @@ function MapGenerator.getNodeStatuses(graph: MapGraph, run: ActiveRunSnapshot): 
 	end
 
 	local openSet: { [string]: boolean } = {}
-	if #run.clearedNodeIds == 0 then
+	local standingId = MapGenerator.getStandingNodeId(run)
+	if not standingId then
 		-- Fresh run: Stage 1 node is open
 		for _, n in ipairs(graph.nodesByStage[1] or {}) do
 			openSet[n.id] = true
 		end
 	else
-		local lastClearedId = run.clearedNodeIds[#run.clearedNodeIds]
-		local lastNode = graph.nodesById[lastClearedId]
-		if lastNode then
-			for _, nextId in ipairs(lastNode.nextIds) do
+		local standingNode = graph.nodesById[standingId]
+		if standingNode then
+			for _, nextId in ipairs(standingNode.nextIds) do
 				openSet[nextId] = true
 			end
 		end
